@@ -1,0 +1,8 @@
+{
+  "name": "RADAR DZ",
+  "description": "A high-fidelity, real-time civic incident tracker for Algeria featuring interactive maps, event clustering, and live citizen reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
