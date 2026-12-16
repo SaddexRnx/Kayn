@@ -7,7 +7,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class Language(val label: String, val rtl: Boolean, val locale: Locale) {
-    ARABIC("العربية", true, Locale("ar", "DZ")),
+    ARABIC("العربية", true, Locale.forLanguageTag("ar-DZ")),
     FRENCH("Français", false, Locale.FRENCH),
     ENGLISH("English", false, Locale.ENGLISH),
 }
@@ -34,6 +34,7 @@ class Strings(
     val neverLoaded: String,
     val lastHours: (Int) -> String,
     val possibleFires: (Int) -> String,
+    val noPass: (Int) -> String,
     val noFires: String,
     val noFiresNote: String,
     val satelliteDataUntil: (String) -> String,
@@ -141,6 +142,7 @@ class Strings(
             neverLoaded = "No satellite data yet",
             lastHours = { "Last $it h" },
             possibleFires = { if (it == 1) "1 possible fire" else "$it possible fires" },
+            noPass = { "No satellite data for the last $it h" },
             noFires = "No possible fires seen",
             noFiresNote = "Satellites can miss small fires and fires under cloud or smoke.",
             satelliteDataUntil = { "Satellite data up to $it" },
@@ -215,6 +217,7 @@ class Strings(
             neverLoaded = "Pas encore de données satellite",
             lastHours = { "$it dernières h" },
             possibleFires = { if (it == 1) "1 feu possible" else "$it feux possibles" },
+            noPass = { "Pas de données satellite sur les $it dernières h" },
             noFires = "Aucun feu possible détecté",
             noFiresNote = "Les satellites peuvent manquer les petits feux et les feux sous les nuages ou la fumée.",
             satelliteDataUntil = { "Données satellite jusqu'à $it" },
@@ -289,6 +292,7 @@ class Strings(
             neverLoaded = "لا توجد بيانات أقمار صناعية بعد",
             lastHours = { "آخر $it سا" },
             possibleFires = { arabicCount(it, "حريق محتمل واحد", "حريقان محتملان", "حرائق محتملة", "حريقًا محتملًا") },
+            noPass = { "لا بيانات أقمار صناعية لآخر $it سا" },
             noFires = "لم تُرصد حرائق محتملة",
             noFiresNote = "قد لا ترى الأقمار الصناعية الحرائق الصغيرة أو التي تحت السحب والدخان.",
             satelliteDataUntil = { "بيانات الأقمار الصناعية حتى $it" },
