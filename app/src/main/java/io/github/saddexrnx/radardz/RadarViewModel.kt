@@ -56,11 +56,20 @@ data class RadarState(
     val fires: List<PlacedSpot> get() = recent.filter { it.spot.kind == SpotKind.POSSIBLE_FIRE }
     val usual: List<PlacedSpot> get() = recent.filter { it.spot.kind == SpotKind.USUAL_HEAT }
     val newestData: Long? get() = satellites.mapNotNull { it.newest }.maxOrNull()
+
+    /** No satellite has flown over in the chosen hours, so "no fires" would be a guess. */
+    val nothingPassed: Boolean get() = checkedAt != null && !passed(hours)
+    fun passed(hours: Int): Boolean = newestData.let { it != null && now - it <= hours * 3_600_000L }
     val insideAlgeria: Boolean? get() = me?.let { p -> ground?.border?.contains(p) }
 
+    /** Always the last 24 hours, whatever the map shows. */
     fun firesNear(km: Double): List<Pair<PlacedSpot, Double>> {
         val from = me ?: return emptyList()
-        return fires.map { it to distanceKm(from, it.spot.at) }.filter { it.second <= km }.sortedBy { it.second }
+        return spots
+            .filter { it.spot.kind == SpotKind.POSSIBLE_FIRE && now - it.spot.lastSeen <= 24 * 3_600_000L }
+            .map { it to distanceKm(from, it.spot.at) }
+            .filter { it.second <= km }
+            .sortedBy { it.second }
     }
 }
 
