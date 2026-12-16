@@ -254,7 +254,11 @@ fun AlertsPage(state: RadarState, s: Strings, onHome: (Wilaya) -> Unit, onAlerts
                     when {
                         n.icon == "🔥" -> SignTile(Sign.FLAME, Ink.ember)
                         n.icon == "🌍" -> SignTile(Sign.QUAKE, Ink.violet)
-                        else -> SignTile(io.github.saddexrnx.radardz.core.Danger.entries.find { it.icon == n.icon }?.sign ?: Sign.BELL, Ink.gold)
+                        else -> SignTile(
+                            io.github.saddexrnx.radardz.core.Danger.entries.find { it.icon == n.icon }?.sign
+                                ?: io.github.saddexrnx.radardz.core.ReportKind.entries.find { it.icon == n.icon }?.sign ?: Sign.BELL,
+                            Ink.gold,
+                        )
                     }
                     Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                         Text(n.title, style = MaterialTheme.typography.titleMedium)
@@ -268,9 +272,9 @@ fun AlertsPage(state: RadarState, s: Strings, onHome: (Wilaya) -> Unit, onAlerts
 }
 
 private fun what(s: Strings) = s.t(
-    "Possible fires, earthquakes from magnitude 3 and dangerous weather. The app checks about every hour, also when it's closed.",
-    "Feux possibles, séismes à partir de 3 et météo dangereuse. L'application vérifie environ chaque heure, même fermée.",
-    "حرائق محتملة وزلازل من 3 درجات وطقس خطير. يتحقق التطبيق كل ساعة تقريبًا حتى وهو مغلق.",
+    "Possible fires, earthquakes from magnitude 3, dangerous weather, and reports that people confirmed. The app checks about every hour, also when it's closed.",
+    "Feux possibles, séismes à partir de 3, météo dangereuse et signalements confirmés. L'application vérifie environ chaque heure, même fermée.",
+    "حرائق محتملة وزلازل من 3 درجات وطقس خطير وبلاغات مؤكدة. يتحقق التطبيق كل ساعة تقريبًا حتى وهو مغلق.",
 )
 
 /** The numbers first, then help nearby, then what to do. All of it works without internet. */

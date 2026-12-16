@@ -179,6 +179,7 @@ sealed interface Alert {
         override val key = "fire:%.2f,%.2f:%d".format(Locale.ROOT, spot.spot.at.lat, spot.spot.at.lng, day)
     }
     data class Tremor(val quake: PlacedQuake) : Alert { override val key = "quake:${quake.quake.id}" }
+    data class People(val report: Report) : Alert { override val key = "report:${report.id}" }
     data class Sky(val weather: WilayaWeather, val warning: Warning, val date: String, val tomorrow: Boolean) : Alert {
         override val key = "sky:${weather.wilaya.code}:${warning.danger}:$date"
     }
@@ -192,7 +193,10 @@ object Alerts {
     /** What is worth a notification for someone who lives in [home]. */
     fun pick(
         home: Wilaya, spots: List<PlacedSpot>, quakes: List<PlacedQuake>, weather: List<WilayaWeather>, now: Long,
+        reports: List<Report> = emptyList(),
     ): List<Alert> = buildList {
+        // One report can be a mistake. Two more people saying the same is news.
+        reports.filter { it.yes >= 2 }.forEach { add(Alert.People(it)) }
         spots.filter { it.spot.kind == SpotKind.POSSIBLE_FIRE && now - it.spot.lastSeen <= DAY }
             .filter { it.near?.commune?.wilaya?.code == home.code || distanceKm(it.spot.at, home.at) <= FIRE_KM }
             .forEach { add(Alert.Fire(it, it.spot.lastSeen / DAY)) }
@@ -212,26 +216,37 @@ enum class ReportKind(val icon: String) {
     ELECTRICITY("⚡"), FUEL("⛽"), PRODUCT("🛒"), PRICE("💰"), INFRASTRUCTURE("🏚️"), OTHER("⚠️"),
 }
 
-/** A note the user wrote. It lives on this phone until they send it to someone. */
-data class Report(val id: Long, val kind: ReportKind, val text: String, val at: LatLng, val time: Long) {
+/** Something people reported. Everybody sees it; [yes] others said "me too". */
+data class Report(
+    val id: String,
+    val kind: ReportKind,
+    val text: String,
+    val at: LatLng,
+    val time: Long,
+    /** The last time somebody confirmed it. */
+    val last: Long = time,
+    val yes: Int = 0,
+) {
     companion object {
-        fun write(list: List<Report>): String = JSONArray().apply {
-            list.forEach {
-                put(
-                    JSONObject().put("id", it.id).put("kind", it.kind.name).put("text", it.text)
-                        .put("lat", it.at.lat).put("lng", it.at.lng).put("time", it.time),
-                )
-            }
-        }.toString()
-
-        fun read(text: String): List<Report> = runCatching {
+        /** Kinds that a newer server may know and this app doesn't are left out. */
+        fun read(text: String): List<Report> {
             val a = JSONArray(text)
-            (0 until a.length()).map { a.getJSONObject(it) }.map {
+            return (0 until a.length()).map { a.getJSONObject(it) }.mapNotNull { r ->
+                val kind = ReportKind.entries.find { it.name == r.getString("kind") } ?: return@mapNotNull null
                 Report(
-                    it.getLong("id"), ReportKind.valueOf(it.getString("kind")), it.getString("text"),
-                    LatLng(it.getDouble("lat"), it.getDouble("lng")), it.getLong("time"),
+                    r.getString("id"), kind, r.optString("text"), LatLng(r.getDouble("lat"), r.getDouble("lng")),
+                    r.getLong("at"), r.getLong("last"), r.optInt("yes"),
                 )
             }
-        }.getOrDefault(emptyList())
+        }
+
+        /**
+         * The list from the server, plus what this phone sent a moment ago: the server's copy can be
+         * a few minutes behind, and nobody should see their own report vanish.
+         */
+        fun merge(server: List<Report>, sent: List<Report>, now: Long): List<Report> {
+            val known = server.map { it.id }.toSet()
+            return sent.filter { it.id !in known && now - it.time < 5 * 60_000 } + server
+        }
     }
 }

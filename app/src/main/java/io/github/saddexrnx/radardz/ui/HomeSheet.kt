@@ -63,7 +63,7 @@ fun HomeSheet(
                     Tile(Sign.FLAME, Ink.ember, state.fires.size.takeIf { known }, s.t("Fires", "Feux", "حرائق"), state.loading, focus, Layer.FIRES, onFocus)
                     Tile(Sign.WIND, Ink.gold, state.weather?.let { state.warned.size }, s.t("Weather", "Météo", "طقس"), state.loading, focus, Layer.WEATHER, onFocus)
                     Tile(Sign.QUAKE, Ink.violet, state.quakes?.size, s.t("Quakes", "Séismes", "زلازل"), state.loading, focus, Layer.QUAKES, onFocus)
-                    Tile(Sign.PIN, Ink.green, state.reports.size, s.t("Mine", "Les miens", "بلاغاتي"), false, focus, Layer.REPORTS, onFocus)
+                    Tile(Sign.PIN, Ink.green, state.reports.size, s.t("Reports", "Signalés", "بلاغات"), false, focus, Layer.REPORTS, onFocus)
                 }
                 Gap(4.dp)
             }
@@ -91,8 +91,9 @@ fun HomeSheet(
             more(list.size - few, "quakes", s) { onFocus(Layer.QUAKES) }
         }
         if (focus == Layer.REPORTS || focus == null && state.reports.isNotEmpty()) {
-            section("reports", s.t("My reports", "Mes signalements", "بلاغاتي"), if (state.reports.isEmpty()) s.t("What you report is kept here.", "Vos signalements sont gardés ici.", "تُحفظ بلاغاتك هنا.") else null)
+            section("reports", s.t("Reported by people", "Signalé par les gens", "بلّغ عنه الناس"), if (state.reports.isEmpty()) s.t("Nothing reported right now. Use the + button to be the first.", "Aucun signalement pour l'instant. Le bouton + permet d'en faire un.", "لا بلاغات حاليًا. استعمل زر + للتبليغ.") else null)
             items(state.reports.take(few), { "r${it.id}" }) { ReportRow(it, state, s) { onSelect(Pick.Mine(it)) } }
+            more(state.reports.size - few, "reports", s) { onFocus(Layer.REPORTS) }
         }
         item("end") { Gap(24.dp) }
     }
@@ -185,7 +186,10 @@ fun QuakeRow(q: PlacedQuake, state: RadarState, s: Strings, onClick: () -> Unit)
 
 @Composable
 fun ReportRow(r: Report, state: RadarState, s: Strings, onClick: () -> Unit) =
-    NewsRow(r.kind.sign, Ink.green, s.report(r.kind), "${s.place(state.ground?.places?.nearest(r.at))} · ${s.ago(r.time, state.now)}", onClick = onClick)
+    NewsRow(
+        r.kind.sign, r.kind.tone(), s.report(r.kind), "${s.place(state.ground?.places?.nearest(r.at))} · ${s.ago(r.last, state.now)}",
+        end = if (r.yes > 0) "+${r.yes}" else null, onClick = onClick,
+    )
 
 fun wind(speed: Double, s: Strings) =
     s.t("wind ${speed.roundToInt()} km/h", "vent ${speed.roundToInt()} km/h", "رياح ${speed.roundToInt()} كم/س")

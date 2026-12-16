@@ -1,9 +1,9 @@
 package io.github.saddexrnx.radardz.data
 
 import android.content.Context
-import io.github.saddexrnx.radardz.core.Report
 import io.github.saddexrnx.radardz.ui.Language
 import java.util.Locale
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -49,9 +49,19 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("alerts", false)
         set(v) = prefs.edit().putBoolean("alerts", v).apply()
 
-    var reports: List<Report>
-        get() = Report.read(prefs.getString("reports", "[]").orEmpty())
-        set(v) = put("reports", Report.write(v))
+    /** A random number, made here. It only lets the server count one phone once. */
+    val device: String
+        get() = prefs.getString("device", null) ?: UUID.randomUUID().toString().also { put("device", it) }
+
+    /** Reports this phone wrote. */
+    var mine: Set<String>
+        get() = prefs.getString("mine", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+        set(v) = put("mine", v.toList().takeLast(200).joinToString(","))
+
+    /** Reports this phone has already answered. */
+    var answered: Set<String>
+        get() = prefs.getString("answered", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+        set(v) = put("answered", v.toList().takeLast(300).joinToString(","))
 
     var alerted: List<String>
         get() = prefs.getString("alerted", "").orEmpty().lines().filter { it.isNotEmpty() }

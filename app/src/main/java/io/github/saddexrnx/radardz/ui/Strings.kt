@@ -5,6 +5,7 @@ import io.github.saddexrnx.radardz.core.Danger
 import io.github.saddexrnx.radardz.core.Nearest
 import io.github.saddexrnx.radardz.core.ReportKind
 import io.github.saddexrnx.radardz.core.Wilaya
+import io.github.saddexrnx.radardz.data.Refusal
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -119,6 +120,30 @@ class Strings(
         }
         val to = names[((from + 180 + 22.5) % 360 / 45).toInt()]
         return t("wind to the $to", "vent vers $to", "رياح نحو $to")
+    }
+
+    fun confirmed(yes: Int): String = when {
+        yes <= 0 -> t("One person says so. Not confirmed yet.", "Une seule personne le dit. Pas encore confirmé.", "بلّغ عنه شخص واحد ولم يُؤكد بعد.")
+        yes == 1 -> t("Confirmed by 1 other person", "Confirmé par 1 autre personne", "أكده شخص آخر")
+        else -> t("Confirmed by $yes people", "Confirmé par $yes personnes", "أكده $yes أشخاص")
+    }
+
+    /** What to press when it's over, said the way people say it. */
+    fun over(k: ReportKind): String = when (k) {
+        ReportKind.WATER -> t("Water is back", "L'eau est revenue", "رجع الماء")
+        ReportKind.ELECTRICITY -> t("Power is back", "Le courant est revenu", "رجعت الكهرباء")
+        ReportKind.ROAD -> t("Road is open", "Route ouverte", "الطريق مفتوح")
+        ReportKind.FIRE -> t("It's out", "Feu éteint", "انطفأ")
+        ReportKind.FUEL, ReportKind.PRODUCT -> t("Available again", "De nouveau disponible", "متوفر الآن")
+        else -> t("It's over", "C'est fini", "انتهى")
+    }
+
+    fun refusal(r: Refusal): String = when (r) {
+        Refusal.SLOW -> t("That's a lot in one hour. Try again later.", "Cela fait beaucoup en une heure. Réessayez plus tard.", "هذا كثير في ساعة واحدة. حاول لاحقًا.")
+        Refusal.CONTACT -> t("Please leave out phone numbers and links.", "Merci de retirer les numéros et les liens.", "يرجى حذف أرقام الهاتف والروابط.")
+        Refusal.PLACE -> t("This place is outside Algeria.", "Ce lieu est hors d'Algérie.", "هذا المكان خارج الجزائر.")
+        Refusal.GONE -> t("This report is already closed.", "Ce signalement est déjà clos.", "أُغلق هذا البلاغ من قبل.")
+        Refusal.DOWN -> t("No connection. Nothing was sent, try again.", "Pas de connexion. Rien n'a été envoyé, réessayez.", "لا يوجد اتصال. لم يُرسل شيء، حاول مجددًا.")
     }
 
     /** Short names that fit under a sign. */
