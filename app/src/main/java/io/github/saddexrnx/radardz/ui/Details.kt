@@ -80,7 +80,7 @@ fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSe
 private fun Head(title: String, note: String, s: Strings, onClose: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
-        Note(note)
+        Note(note.capital())
     }
     RoundButton(Sign.CLOSE, s.close, Ink.card, floating = false, size = 46.dp, onClick = onClose)
 }

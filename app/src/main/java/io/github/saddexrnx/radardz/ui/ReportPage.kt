@@ -143,7 +143,7 @@ fun ReportPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SignIcon(Sign.PIN, 26.dp, Ink.ember.on)
                     Column(Modifier.weight(1f)) {
-                        Text(place, style = MaterialTheme.typography.titleMedium)
+                        Text(place.capital(), style = MaterialTheme.typography.titleMedium)
                         Note(
                             if (me != null) s.t("Your position", "Votre position", "موقعك")
                             else s.t("Place on the map", "Lieu sur la carte", "مكان على الخريطة"),

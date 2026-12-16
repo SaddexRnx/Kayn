@@ -43,7 +43,7 @@ private val NIGHT = Palette(
 
 private val DAY = Palette(
     dark = false,
-    ground = Color(0xFFF3EFE5), panel = Color(0xFFFFFEFA), card = Color(0xFFF3EFE5), line = Color(0xFFDFDACB),
+    ground = Color(0xFFF5F2EA), panel = Color(0xFFFFFEFA), card = Color(0xFFEAE5D8), line = Color(0xFFDFDACB),
     text = Color(0xFF14211D), soft = Color(0xFF52615B),
     ember = Tone(Color(0xFFC93A14), Color(0xFFFBE1D6)), gold = Tone(Color(0xFF855800), Color(0xFFF8E8C4)),
     water = Tone(Color(0xFF1C6E9E), Color(0xFFD9EBF5)), violet = Tone(Color(0xFF6A4BB8), Color(0xFFE8E0F8)),

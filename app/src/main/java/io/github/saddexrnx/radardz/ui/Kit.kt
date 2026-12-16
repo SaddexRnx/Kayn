@@ -138,8 +138,8 @@ fun NewsRow(sign: Sign, tone: Tone, title: String, note: String, modifier: Modif
             Row(Modifier.padding(vertical = 13.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 SignTile(sign, tone)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(note, style = MaterialTheme.typography.bodySmall, color = Ink.soft)
+                    Text(title.capital(), style = MaterialTheme.typography.titleMedium)
+                    Text(note.capital(), style = MaterialTheme.typography.bodySmall, color = Ink.soft)
                 }
                 if (end != null) Text(end, style = MaterialTheme.typography.labelMedium)
             }
@@ -202,6 +202,8 @@ fun Grabber() = Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp)
 
 @Composable
 fun Gap(size: Dp) = Spacer(Modifier.size(size))
+
+fun String.capital() = replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
 /** "16 Dec, 13:49" in the phone's own time zone and 12 or 24 hour habit. */
 fun clock(context: Context, time: Long, s: Strings): String = format(
