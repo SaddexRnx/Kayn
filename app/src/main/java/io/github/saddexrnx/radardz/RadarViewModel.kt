@@ -3,28 +3,26 @@ package io.github.saddexrnx.radardz
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.saddexrnx.radardz.core.Alerts
 import io.github.saddexrnx.radardz.core.LatLng
 import io.github.saddexrnx.radardz.core.PlacedQuake
 import io.github.saddexrnx.radardz.core.PlacedSpot
-import io.github.saddexrnx.radardz.core.Quake
 import io.github.saddexrnx.radardz.core.Report
+import io.github.saddexrnx.radardz.core.SatelliteStatus
+import io.github.saddexrnx.radardz.core.Snapshot
 import io.github.saddexrnx.radardz.core.SpotKind
 import io.github.saddexrnx.radardz.core.Wilaya
 import io.github.saddexrnx.radardz.core.WilayaWeather
 import io.github.saddexrnx.radardz.core.distanceKm
 import io.github.saddexrnx.radardz.data.AlertWorker
-import io.github.saddexrnx.radardz.data.Dated
-import io.github.saddexrnx.radardz.data.FireData
-import io.github.saddexrnx.radardz.data.FireFeed
 import io.github.saddexrnx.radardz.data.Ground
-import io.github.saddexrnx.radardz.data.KeyRefused
 import io.github.saddexrnx.radardz.data.Layer
 import io.github.saddexrnx.radardz.data.LiveFeed
 import io.github.saddexrnx.radardz.data.Locator
 import io.github.saddexrnx.radardz.data.MapLook
 import io.github.saddexrnx.radardz.data.Notice
-import io.github.saddexrnx.radardz.data.SatelliteStatus
 import io.github.saddexrnx.radardz.data.Settings
+import io.github.saddexrnx.radardz.data.Shade
 import io.github.saddexrnx.radardz.ui.Language
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -41,27 +39,21 @@ enum class Locating { IDLE, SEARCHING, FOUND, NOT_FOUND, DENIED }
 data class RadarState(
     val language: Language,
     val look: MapLook,
+    val shade: Shade,
     val layers: Set<Layer>,
     val home: Wilaya? = null,
     val alerts: Boolean = false,
     val notices: List<Notice> = emptyList(),
-    val hasNasaKey: Boolean = false,
-    val ownNasaKey: String = "",
     val ground: Ground? = null,
     val spots: List<PlacedSpot> = emptyList(),
-    val checkedAt: Long? = null,
+    /** When NASA last answered the server. Null means not known yet, which is not the same as "no fires". */
+    val firesAt: Long? = null,
     val satellites: List<SatelliteStatus> = emptyList(),
+    val quakes: List<PlacedQuake>? = null,
+    val weather: List<WilayaWeather>? = null,
     val loading: Boolean = false,
     /** The last try failed; what's on screen, if anything, is older. */
     val failed: Boolean = false,
-    val keyRefused: Boolean = false,
-    /** Waiting for the user, because an update would use a lot of mobile data. */
-    val waitingForTap: Boolean = false,
-    /** Null means not loaded yet, which is not the same as "none". */
-    val quakes: List<PlacedQuake>? = null,
-    val quakesAt: Long = 0,
-    val weather: List<WilayaWeather>? = null,
-    val weatherAt: Long = 0,
     val reports: List<Report> = emptyList(),
     val hours: Int = 24,
     val now: Long = System.currentTimeMillis(),
@@ -76,7 +68,7 @@ data class RadarState(
     val newestData: Long? get() = satellites.mapNotNull { it.newest }.maxOrNull()
 
     /** No satellite has flown over in the chosen hours, so "no fires" would be a guess. */
-    val nothingPassed: Boolean get() = checkedAt != null && !passed(hours)
+    val nothingPassed: Boolean get() = firesAt != null && !passed(hours)
     fun passed(hours: Int): Boolean = newestData.let { it != null && now - it <= hours * HOUR }
     val insideAlgeria: Boolean? get() = me?.let { p -> ground?.border?.contains(p) }
 
@@ -97,21 +89,30 @@ data class RadarState(
 
     fun weatherAt(p: LatLng): WilayaWeather? = weather?.minByOrNull { distanceKm(it.wilaya.at, p) }
 
+    /** Only when the forecast town is close enough for its wind to say something about [p]. */
+    fun weatherNear(p: LatLng): WilayaWeather? = weatherAt(p)?.takeIf { distanceKm(it.wilaya.at, p) <= 80 }
+
+    /** Fires, earthquakes and reports that matter to someone who lives in [home]. */
+    fun firesIn(home: Wilaya) = spots.filter {
+        it.spot.kind == SpotKind.POSSIBLE_FIRE && now - it.spot.lastSeen <= 24 * HOUR &&
+            (it.near?.commune?.wilaya?.code == home.code || distanceKm(it.spot.at, home.at) <= Alerts.FIRE_KM)
+    }
+    fun quakesIn(home: Wilaya) = quakes.orEmpty().filter { distanceKm(it.quake.at, home.at) <= Alerts.QUAKE_KM }
+    fun reportsIn(home: Wilaya) = reports.filter { ground?.places?.nearest(it.at)?.commune?.wilaya?.code == home.code }
+
     private companion object { const val HOUR = 3_600_000L }
 }
 
 class RadarViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
-    private val feed = FireFeed(app, settings)
-    private val live = LiveFeed(app)
     private val locator = Locator(app)
-    private var fireJob: Job? = null
-    private var liveJob: Job? = null
+    private var feed: LiveFeed? = null
+    private var job: Job? = null
 
     private val _state = MutableStateFlow(
         RadarState(
-            language = settings.language, look = settings.look, layers = settings.layers, alerts = settings.alerts,
-            notices = settings.notices, hasNasaKey = feed.isLight, ownNasaKey = settings.ownNasaKey, reports = settings.reports,
+            language = settings.language, look = settings.look, shade = settings.shade, layers = settings.layers,
+            alerts = settings.alerts, notices = settings.notices, reports = settings.reports, loading = true,
         ),
     )
     val state = _state.asStateFlow()
@@ -120,10 +121,10 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ground = withContext(Dispatchers.IO) { Ground.load(app) }
             _state.update { s -> s.copy(ground = ground, home = ground.places.wilayas.find { it.code == settings.home }) }
-            feed.last()?.let { show(it, ground) }
-            live.lastQuakes()?.let { show(it, ground) }
-            live.lastWeather(ground.places.wilayas)?.let { w -> _state.update { it.copy(weather = w.value, weatherAt = w.at) } }
-            autoUpdate()
+            val live = LiveFeed(app, ground)
+            live.last()?.let { show(it, ground) }
+            feed = live
+            update()
         }
         viewModelScope.launch {
             while (true) {
@@ -133,59 +134,42 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** When the app comes to the front: refresh what is old and won't cost much. */
+    /** When the app comes to the front: refresh what is old. */
     fun autoUpdate() {
-        val ground = _state.value.ground ?: return
         val now = System.currentTimeMillis()
         _state.update { it.copy(now = now, notices = settings.notices) }
-        val s = _state.value
-        if (now - minOf(s.quakesAt, s.weatherAt) > STALE) updateLive(ground)
-        if (now - (s.checkedAt ?: 0) < STALE) return
-        if (!feed.isLight && feed.isMetered()) _state.update { it.copy(waitingForTap = true) } else updateFires(ground)
+        val feed = feed ?: return
+        if (_state.value.failed || now - feed.checkedAt > STALE) update()
     }
 
     fun update() {
+        val feed = feed ?: return
         val ground = _state.value.ground ?: return
-        updateFires(ground)
-        updateLive(ground)
-    }
-
-    private fun updateFires(ground: Ground) {
-        if (fireJob?.isActive == true) return
-        _state.update { it.copy(loading = true, waitingForTap = false) }
-        fireJob = viewModelScope.launch {
+        if (job?.isActive == true) return
+        _state.update { it.copy(loading = true) }
+        job = viewModelScope.launch {
             try {
-                show(feed.load(ground.border::contains), ground)
+                show(feed.load(), ground)
+                _state.update { it.copy(failed = false) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(failed = true, keyRefused = e is KeyRefused) }
+            } catch (_: Exception) {
+                _state.update { it.copy(failed = true) }
             }
             _state.update { it.copy(loading = false, now = System.currentTimeMillis()) }
         }
     }
 
-    private fun updateLive(ground: Ground) {
-        if (liveJob?.isActive == true) return
-        liveJob = viewModelScope.launch {
-            launch { runCatching { live.quakes() }.onSuccess { show(it, ground) } }
-            launch {
-                runCatching { live.weather(ground.places.wilayas) }
-                    .onSuccess { w -> _state.update { it.copy(weather = w.value, weatherAt = w.at) } }
-            }
+    private suspend fun show(data: Snapshot, ground: Ground) {
+        val (spots, quakes) = withContext(Dispatchers.Default) {
+            ground.place(data.detections) to data.quakes?.let(ground::placeQuakes)
         }
-    }
-
-    private suspend fun show(data: FireData, ground: Ground) {
-        val spots = withContext(Dispatchers.Default) { ground.place(data.detections) }
         _state.update {
-            it.copy(spots = spots, checkedAt = data.checkedAt, satellites = data.satellites, failed = false, keyRefused = false)
+            it.copy(
+                spots = spots, firesAt = data.firesAt, satellites = data.satellites,
+                quakes = quakes ?: it.quakes, weather = data.weather ?: it.weather,
+            )
         }
-    }
-
-    private suspend fun show(data: Dated<List<Quake>>, ground: Ground) {
-        val placed = withContext(Dispatchers.Default) { ground.placeQuakes(data.value) }
-        _state.update { it.copy(quakes = placed, quakesAt = data.at) }
     }
 
     fun setHours(hours: Int) = _state.update { it.copy(hours = hours) }
@@ -193,6 +177,8 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     fun setLanguage(v: Language) { settings.language = v; _state.update { it.copy(language = v) } }
 
     fun setLook(v: MapLook) { settings.look = v; _state.update { it.copy(look = v) } }
+
+    fun setShade(v: Shade) { settings.shade = v; _state.update { it.copy(shade = v) } }
 
     fun toggle(layer: Layer) {
         val next = _state.value.layers.let { if (layer in it) it - layer else it + layer }
@@ -215,12 +201,6 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     /** Alerts arrive from the background, so the list is read again when it's opened. */
     fun readNotices() = _state.update { it.copy(notices = settings.notices) }
 
-    fun setNasaKey(key: String) {
-        settings.ownNasaKey = key
-        _state.update { it.copy(ownNasaKey = settings.ownNasaKey, hasNasaKey = feed.isLight) }
-        update()
-    }
-
     fun addReport(report: Report) = setReports(listOf(report) + _state.value.reports)
     fun deleteReport(report: Report) = setReports(_state.value.reports - report)
     private fun setReports(list: List<Report>) {
@@ -241,5 +221,5 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private companion object { const val STALE = 30 * 60_000L }
+    private companion object { const val STALE = 10 * 60_000L }
 }
