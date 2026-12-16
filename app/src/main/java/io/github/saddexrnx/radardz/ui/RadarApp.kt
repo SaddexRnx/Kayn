@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -93,13 +95,16 @@ fun RadarApp(model: RadarViewModel) {
     var selected by remember { mutableStateOf<PlacedSpot?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.autoUpdate() }
+    LaunchedEffect(state.me) {
+        if (page == Page.NEAR && state.insideAlgeria == true) state.me?.let { camera.flyTo(it, 9.0) }
+    }
     BackHandler(selected != null) { selected = null }
 
     fun fly(to: LatLng, zoom: Double) = scope.launch { camera.flyTo(to, zoom) }
     fun show(spot: PlacedSpot) {
         page = null
         selected = spot
-        fly(spot.spot.at, 11.0)
+        fly(spot.spot.at, 9.0)
     }
 
     CompositionLocalProvider(
@@ -146,7 +151,7 @@ fun RadarApp(model: RadarViewModel) {
                     Text(
                         if (tiles.isCarto) "© OpenStreetMap contributors © CARTO · NASA FIRMS" else "© OpenStreetMap contributors · NASA FIRMS",
                         Modifier.align(Alignment.Start).background(Ink.night.copy(alpha = .75f)).padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                         color = Ink.soft,
                     )
                     selected?.let {

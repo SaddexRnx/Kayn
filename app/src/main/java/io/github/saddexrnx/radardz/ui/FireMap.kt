@@ -106,9 +106,9 @@ fun rememberMapCamera() = rememberSaveable(saver = MapCamera.Saver) { MapCamera(
 private val darken = ColorFilter.colorMatrix(
     ColorMatrix(
         floatArrayOf(
-            0.40f, -0.93f, -0.10f, 0f, 170f,
-            -0.27f, -0.27f, -0.10f, 0f, 176f,
-            -0.27f, -0.93f, 0.56f, 0f, 188f,
+            0.52f, -1.21f, -0.13f, 0f, 220f,
+            -0.35f, -0.35f, -0.13f, 0f, 227f,
+            -0.35f, -1.21f, 0.73f, 0f, 242f,
             0f, 0f, 0f, 1f, 0f,
         ),
     ),
