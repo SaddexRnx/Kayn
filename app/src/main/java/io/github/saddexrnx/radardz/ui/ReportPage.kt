@@ -76,13 +76,13 @@ internal fun Field(value: String, hint: String, onChange: (String) -> Unit, modi
 
 @Composable
 fun ReportPage(
-    state: RadarState, s: Strings, draft: ReportDraft, mapCenter: LatLng,
+    state: RadarState, s: Strings, draft: ReportDraft,
     onClose: () -> Unit, onPlace: () -> Unit, onLocate: () -> Unit, onEmergency: () -> Unit, onSend: (ReportKind, String, LatLng) -> Unit,
 ) {
-    val start = remember { mapCenter }
     val me = state.me?.takeIf { draft.here && state.insideAlgeria == true }
-    val at = me ?: draft.at ?: start
-    val place = remember(at, state.language) { s.place(state.ground?.places?.nearest(at)) }
+    // Everybody sees it, so the place is always chosen, never guessed.
+    val at = me ?: draft.at
+    val place = remember(at, state.language) { at?.let { s.place(state.ground?.places?.nearest(it)) } }
     val kind = draft.kind
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -124,10 +124,11 @@ fun ReportPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SignIcon(Sign.PIN, 26.dp, Ink.ember.on)
                     Column(Modifier.weight(1f)) {
-                        Text(place.capital(), style = MaterialTheme.typography.titleMedium)
+                        Text(place?.capital() ?: s.t("Where is it?", "Où est-ce ?", "أين؟"), style = MaterialTheme.typography.titleMedium)
                         Note(
                             if (me != null) s.t("Your position, shown to about 100 m", "Votre position, à environ 100 m près", "موقعك بدقة 100 م تقريبًا")
-                            else s.t("Place on the map", "Lieu sur la carte", "مكان على الخريطة"),
+                            else if (at != null) s.t("Place on the map", "Lieu sur la carte", "مكان على الخريطة")
+                            else s.t("Choose the place to share your report.", "Choisissez le lieu pour partager.", "اختر المكان لمشاركة بلاغك."),
                         )
                     }
                 }
@@ -143,8 +144,8 @@ fun ReportPage(
             state.refusal?.let { Note(s.refusal(it), color = Ink.ember.on) }
             MainButton(
                 if (state.sending) s.t("Sending", "Envoi en cours", "جارٍ الإرسال") else s.t("Share with everyone", "Partager avec tous", "شارك مع الجميع"),
-                Sign.CHECK, Modifier.fillMaxWidth(), enabled = kind != null && !state.sending,
-            ) { onSend(kind!!, draft.text.trim(), at) }
+                Sign.CHECK, Modifier.fillMaxWidth(), enabled = kind != null && at != null && !state.sending,
+            ) { if (kind != null && at != null) onSend(kind, draft.text.trim(), at) }
         }
     }
 }
