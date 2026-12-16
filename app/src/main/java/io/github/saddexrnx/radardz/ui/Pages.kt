@@ -439,6 +439,6 @@ private fun GuidePage(g: Guide, s: Strings, onBack: () -> Unit) = ScrollPage {
                 }
             }
         }
-        if (part == 0) MainButton(s.t("Call 1021", "Appeler le 1021", "اتصل بـ 1021"), Sign.PHONE, Modifier.fillMaxWidth()) { context.dial("1021") }
+        if (part == 0) MainButton(s.t("Call 1021", "Appeler le 1021", "اتصل بـ 1021"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber) { context.dial("1021") }
     }
 }

@@ -1,4 +1,6 @@
-# Radar DZ
+# Kayen كاين
+
+"Kayen" is Algerian for "there is". It is the question people ask, *kayen l'ma?*, and the answer.
 
 An Android app that shows what is happening in Algeria: possible fires, earthquakes, weather, and what people report, like water cuts and closed roads. Arabic, French and English.
 

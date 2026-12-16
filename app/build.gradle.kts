@@ -10,16 +10,18 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "io.github.saddexrnx.radardz"
+    applicationId = "io.github.saddexrnx.kayen"
     minSdk = 24
     targetSdk = 36
-    versionCode = 4
-    versionName = "2.0"
+    versionCode = 5
+    versionName = "3.0"
     buildConfigField("String", "SERVER", "\"https://radar-dz.saddexbinz.workers.dev\"")
     ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
   }
 
   signingConfigs {
+    // The same test key on every computer, so a new test build installs over the last one. Never used for the store.
+    getByName("debug") { storeFile = rootProject.file("debug.keystore") }
     if (uploadKey != null) {
       create("release") {
         storeFile = file(uploadKey)

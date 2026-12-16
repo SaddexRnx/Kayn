@@ -12,7 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * The Radar DZ server (the server folder of this repository). It asks NASA, the earthquake and the weather
+ * The Kayen server (the server folder of this repository). It asks NASA, the earthquake and the weather
  * services every 15 minutes and keeps one small answer, so a phone needs a single request and no key.
  */
 class LiveFeed(context: Context, private val ground: Ground) {
@@ -55,6 +55,6 @@ class LiveFeed(context: Context, private val ground: Ground) {
         Snapshot.parse(text, ground.places.wilayas.sortedBy { it.code }, System.currentTimeMillis(), ground.border::contains)
 
     private companion object {
-        const val AGENT = "RadarDZ/${BuildConfig.VERSION_NAME} (Android; github.com/SaddexRnx)"
+        const val AGENT = "Kayen/${BuildConfig.VERSION_NAME} (Android; github.com/SaddexRnx)"
     }
 }

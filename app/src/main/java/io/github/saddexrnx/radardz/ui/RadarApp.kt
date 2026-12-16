@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.saddexrnx.radardz.Locating
+import io.github.saddexrnx.radardz.REPORTS_EVERY
 import io.github.saddexrnx.radardz.RadarViewModel
 import io.github.saddexrnx.radardz.core.LatLng
 import io.github.saddexrnx.radardz.core.SpotKind
@@ -100,8 +101,9 @@ fun RadarApp(model: RadarViewModel) {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
+                model.autoUpdate()
                 model.updateReports()
-                delay(120_000)
+                delay(REPORTS_EVERY)
             }
         }
     }
@@ -182,6 +184,9 @@ fun RadarApp(model: RadarViewModel) {
                     onCancel = { placing = false; page = Page.REPORT },
                 )
             } else {
+                if (sheet.bottomSheetState.targetValue != SheetValue.Expanded) {
+                    LiveLine(state, s, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp))
+                }
                 Row(
                     Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 620.dp),
                     Arrangement.spacedBy(10.dp),
@@ -191,11 +196,12 @@ fun RadarApp(model: RadarViewModel) {
                         CircleShape, Ink.panel, align = Alignment.CenterStart,
                     ) {
                         Row(Modifier.padding(horizontal = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            SignIcon(Sign.SEARCH, 22.dp)
+                            Mark(24.dp)
                             Text(
-                                s.t("Search a town or wilaya", "Chercher une commune", "ابحث عن بلدية أو ولاية"),
+                                s.t("Search a town or wilaya", "Chercher une commune", "ابحث عن بلدية أو ولاية"), Modifier.weight(1f),
                                 color = Ink.soft, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
+                            SignIcon(Sign.SEARCH, 21.dp, Ink.soft)
                         }
                     }
                     RoundButton(Sign.LAYERS, s.t("Map style and layers", "Style et couches", "نمط الخريطة والطبقات")) { layers = true }
@@ -320,7 +326,7 @@ private fun TabBar(modifier: Modifier, page: Page?, s: Strings, onPage: (Page?) 
         Tab(Sign.HOME, s.t("My wilaya", "Ma wilaya", "ولايتي"), page == Page.WILAYA) { onPage(Page.WILAYA) }
         Box(Modifier.weight(1f), Alignment.Center) {
             Press(
-                { onPage(Page.REPORT) }, Modifier.size(56.dp), RoundedCornerShape(20.dp), Ink.ember.on, Ink.onEmber,
+                { onPage(Page.REPORT) }, Modifier.size(56.dp), RoundedCornerShape(20.dp), Ink.text, Ink.panel,
                 label = s.t("New report", "Nouveau signalement", "بلاغ جديد"),
             ) { SignIcon(Sign.PLUS, 28.dp, strong = true) }
         }

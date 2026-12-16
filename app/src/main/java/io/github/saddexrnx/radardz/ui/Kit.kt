@@ -13,6 +13,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,17 +39,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -58,10 +67,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.saddexrnx.radardz.RadarState
 import io.github.saddexrnx.radardz.core.LatLng
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** The surface under every button: it gives way a little under the finger. */
 @Composable
@@ -107,7 +118,7 @@ fun Modifier.turned(sign: Sign): Modifier =
 
 @Composable
 fun MainButton(
-    text: String, sign: Sign? = null, modifier: Modifier = Modifier, color: Color = Ink.ember.on, content: Color = Ink.onEmber,
+    text: String, sign: Sign? = null, modifier: Modifier = Modifier, color: Color = Ink.text, content: Color = Ink.panel,
     enabled: Boolean = true, onClick: () -> Unit,
 ) = Press(onClick, modifier.heightIn(min = 54.dp), RoundedCornerShape(18.dp), color, content, enabled = enabled) {
     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -193,6 +204,42 @@ fun Waiting(width: Dp, height: Dp, modifier: Modifier = Modifier) {
 fun Modifier.turning(): Modifier {
     val turn by rememberInfiniteTransition(label = "turning").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn")
     return graphicsLayer { rotationZ = turn }
+}
+
+/** The sign of Kayen: the last letter of كاين as a pin and a shield, with a dot where it happens. */
+@Composable
+fun Mark(size: Dp, color: Color = Ink.text, dot: Color = Ink.ember.on) = Canvas(Modifier.size(size)) {
+    val u = this.size.minDimension / 100
+    val letter = Path().apply {
+        moveTo(22 * u, 15 * u); lineTo(22 * u, 38 * u)
+        cubicTo(22 * u, 56 * u, 38 * u, 67 * u, 50 * u, 79 * u)
+        cubicTo(62 * u, 67 * u, 78 * u, 56 * u, 78 * u, 38 * u); lineTo(78 * u, 15 * u)
+    }
+    drawPath(letter, color, style = Stroke(15 * u, join = StrokeJoin.Miter))
+    drawCircle(dot, 10.5f * u, Offset(50 * u, 34 * u))
+}
+
+/** Says how old the news is and when the next look is. Only this line is drawn again each second. */
+@Composable
+fun LiveLine(state: RadarState, s: Strings, modifier: Modifier = Modifier) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val last = state.liveAt
+    val age = last?.let { ((now - it) / 1000).coerceAtLeast(0) }
+    val next = ((state.nextAt - now) / 1000).coerceAtLeast(0)
+    val text = when {
+        state.offline && age != null -> s.offlineSince(age)
+        state.offline -> s.noNetwork
+        age == null || next == 0L -> s.updating
+        else -> s.live(age, "%d:%02d".format(Locale.ROOT, next / 60, next % 60))
+    }
+    Row(
+        modifier.clip(CircleShape).background(Ink.palette.halo.copy(alpha = .82f)).padding(horizontal = 12.dp, vertical = 5.dp).clearAndSetSemantics { },
+        Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).background(if (state.offline) Ink.gold.on else Ink.ember.on, CircleShape))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = Ink.text, maxLines = 1)
+    }
 }
 
 @Composable
