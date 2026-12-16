@@ -1,0 +1,126 @@
+// Radar DZ data server.
+// Every 15 minutes it asks NASA, the earthquake service and the weather service once,
+// and keeps the answers as one small document. Phones only ever read that document,
+// so the number of users doesn't change how often the sources are asked,
+// and the NASA key never leaves this server.
+
+const ALGERIA = "-8.7,18.9,12,37.2"; // west, south, east, north
+const SATELLITES = { "NOAA-21": "VIIRS_NOAA21_NRT", "NOAA-20": "VIIRS_NOAA20_NRT", "Suomi NPP": "VIIRS_SNPP_NRT" };
+// Main towns of the 69 wilayas, in the order of their codes.
+const LAT = "27.874,36.165,33.800,35.875,35.556,36.756,34.850,31.617,36.470,36.375,22.785,35.404,34.878,35.371,36.712,36.732,34.673,36.821,36.191,34.830,36.876,35.190,36.900,36.462,36.365,36.264,35.931,35.709,35.397,31.949,35.699,33.683,26.483,36.074,36.766,36.767,27.671,35.607,33.356,35.436,36.286,36.590,36.450,36.264,33.267,35.297,32.491,35.737,29.264,21.330,34.430,30.133,27.197,19.574,33.111,24.555,33.951,30.576,34.113,35.389,35.220,34.745,34.220,35.212,35.451,34.154,35.889,35.209,32.893";
+const LNG = "-0.294,1.335,2.865,7.114,6.174,5.084,5.728,-2.217,2.828,3.902,5.523,8.124,-1.315,1.317,4.046,3.087,3.263,5.763,5.414,0.152,6.909,-0.631,7.767,7.426,6.615,2.754,0.089,4.537,0.140,5.325,-0.636,1.019,8.467,4.761,3.477,8.314,-8.147,1.811,6.863,7.143,7.951,2.449,6.264,1.968,-0.317,-1.140,3.674,0.556,0.236,0.950,5.061,-2.166,2.479,5.768,6.070,9.485,5.922,2.884,2.102,5.366,5.710,8.060,-1.260,2.319,2.906,3.503,2.749,4.174,0.548";
+const AGENT = { "User-Agent": "RadarDZ-server/1.0 (+https://github.com/SaddexRnx)" };
+
+let memory = null; // { text, tag, until }: saves storage reads while this copy of the server is awake
+
+export default {
+  async fetch(request, env) {
+    if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+    const path = new URL(request.url).pathname;
+    if (path === "/v1/live") return live(request, env);
+    if (path === "/v1/status") return status(env);
+    return new Response("Radar DZ", { status: path === "/" ? 200 : 404 });
+  },
+
+  async scheduled(event, env) {
+    const now = new Date(event.scheduledTime);
+    await refresh(env, now.getTime(), now.getUTCMinutes() < 15);
+  },
+};
+
+async function live(request, env) {
+  if (!memory || memory.until < Date.now()) {
+    const { value, metadata } = await env.STORE.getWithMetadata("live");
+    if (!value) return json({ error: "no data yet" }, 503);
+    memory = { text: value, tag: `"${metadata?.at ?? 0}"`, until: Date.now() + 60_000 };
+  }
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "public, max-age=120",
+    "Access-Control-Allow-Origin": "*",
+    ETag: memory.tag,
+  };
+  const known = request.headers.get("If-None-Match")?.replace(/^W\//, "");
+  if (known === memory.tag) return new Response(null, { status: 304, headers });
+  return new Response(memory.text, { headers });
+}
+
+/** Says what works and how old it is. Never shows the key or an address that holds it. */
+async function status(env) {
+  const doc = await env.STORE.get("live", "json");
+  const age = (part) => (part?.at ? Math.round((Date.now() - part.at) / 60_000) : null);
+  return json({
+    nasaKey: env.FIRMS_MAP_KEY ? "set" : "missing",
+    minutesOld: {
+      fires: Object.fromEntries(Object.keys(SATELLITES).map((s) => [s, age(doc?.fires?.[s])])),
+      quakes: age(doc?.quakes), weather: age(doc?.weather), air: age(doc?.air),
+    },
+    problems: doc?.problems ?? {},
+  });
+}
+
+async function refresh(env, now, withWeather) {
+  const doc = (await env.STORE.get("live", "json")) ?? { v: 1, fires: {} };
+  doc.problems = withWeather ? {} : { ...doc.problems };
+
+  // A source that fails keeps its last answer, with the time of that answer.
+  const take = async (name, get, put) => {
+    try {
+      put({ at: now, data: await get() });
+      delete doc.problems[name];
+    } catch (e) {
+      doc.problems[name] = String(e.message).slice(0, 120);
+    }
+  };
+
+  const jobs = Object.entries(SATELLITES).map(([satellite, source]) =>
+    take(satellite, () => fires(env.FIRMS_MAP_KEY, source), (part) => (doc.fires[satellite] = part)));
+  jobs.push(take("quakes", () => quakes(now), (part) => (doc.quakes = part)));
+  if (withWeather || !doc.weather) {
+    const where = `latitude=${LAT}&longitude=${LNG}&timezone=Africa%2FAlgiers`;
+    jobs.push(take("weather", () => read("weather", `https://api.open-meteo.com/v1/forecast?${where}&forecast_days=4` +
+      "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m" +
+      "&daily=temperature_2m_max,temperature_2m_min,relative_humidity_2m_min,wind_gusts_10m_max,precipitation_sum,weather_code", "json"),
+      (part) => (doc.weather = part)));
+    jobs.push(take("air", () => read("air", `https://air-quality-api.open-meteo.com/v1/air-quality?${where}&current=dust`, "json"),
+      (part) => (doc.air = part)));
+  }
+  await Promise.all(jobs);
+  doc.at = now;
+  await env.STORE.put("live", JSON.stringify(doc), { metadata: { at: now } });
+}
+
+async function fires(key, source) {
+  if (!key) throw new Error("NASA key missing");
+  const text = await read("NASA", `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key.trim()}/${source}/${ALGERIA}/2`, "text");
+  // A wrong key or a full quota gets a sentence in place of the table.
+  if (!text.startsWith("latitude,")) throw new Error("NASA refused the request");
+  return text;
+}
+
+async function quakes(now) {
+  const start = new Date(now - 7 * 86_400_000).toISOString().slice(0, 10);
+  try {
+    return await read("EMSC", "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&minlat=18.5&maxlat=38.5" +
+      `&minlon=-9&maxlon=12.5&limit=300&start=${start}`, "json");
+  } catch {
+    return read("USGS", "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minlatitude=18.5&maxlatitude=38.5" +
+      `&minlongitude=-9&maxlongitude=12.5&starttime=${start}`, "json");
+  }
+}
+
+/** Errors name the service only, because an address can hold the key. */
+async function read(name, url, as) {
+  let response;
+  try {
+    response = await fetch(url, { headers: AGENT, signal: AbortSignal.timeout(25_000) });
+  } catch {
+    throw new Error(`${name} didn't answer`);
+  }
+  if (response.status === 204) return { features: [] }; // "nothing found" in earthquake services
+  if (!response.ok) throw new Error(`${name} answered ${response.status}`);
+  return response[as]();
+}
+
+const json = (value, status = 200) =>
+  new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
