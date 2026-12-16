@@ -70,6 +70,7 @@ import io.github.saddexrnx.radardz.REPORTS_EVERY
 import io.github.saddexrnx.radardz.RadarViewModel
 import io.github.saddexrnx.radardz.core.LatLng
 import io.github.saddexrnx.radardz.core.SpotKind
+import io.github.saddexrnx.radardz.core.UsefulKind
 import io.github.saddexrnx.radardz.data.Layer
 import io.github.saddexrnx.radardz.data.MapLook
 import kotlinx.coroutines.delay
@@ -110,6 +111,12 @@ fun RadarApp(model: RadarViewModel) {
     LaunchedEffect(page, selected) { model.forgetRefusal() }
     StatusBarIcons(light = !Ink.dark && state.look != MapLook.SPACE || page != null && !Ink.dark)
 
+    // Where "nearest" is measured from: the user, or the middle of the map when asked or when the position isn't known.
+    var here by remember { mutableStateOf<LatLng?>(null) }
+    var middle by remember { mutableStateOf(camera.center) }
+    val me = state.me?.takeIf { state.insideAlgeria == true }
+    val from = here ?: me ?: middle
+
     fun lower() { scope.launch { sheet.bottomSheetState.partialExpand() } }
     fun show(pick: Pick) {
         page = null
@@ -118,9 +125,27 @@ fun RadarApp(model: RadarViewModel) {
         val covered = when (pick) {
             is Pick.Heat -> if (pick.spot.spot.kind == SpotKind.POSSIBLE_FIRE) 470.0 else 300.0
             is Pick.Sky -> 420.0
+            is Pick.Spot -> 430.0
             else -> 320.0
         }
-        camera.flyTo(pick.at, if (pick is Pick.Sky) 6.5 else 8.5, covered)
+        camera.flyTo(pick.at, when (pick) { is Pick.Sky -> 6.5; is Pick.Spot -> 14.5; else -> 8.5 }, covered)
+    }
+    fun near(kind: UsefulKind?) {
+        page = null
+        selected = null
+        focus = null
+        here = null
+        // With the whole country in view, the middle is just desert: the user's wilaya says more.
+        middle = state.home?.at?.takeIf { camera.zoom < 6.5 } ?: camera.center
+        model.showNear(kind)
+        if (kind != null && state.me == null) locate()
+        lower()
+    }
+    // Zooms so that the five nearest places fit, once the list and the position are known.
+    LaunchedEffect(state.near, state.useful, here, me) {
+        val kind = state.near ?: return@LaunchedEffect
+        val km = state.useful?.nearest(kind, from, 5)?.lastOrNull()?.second ?: return@LaunchedEffect
+        camera.flyTo(from, when { km < 1.5 -> 13.0; km < 4 -> 11.8; km < 10 -> 10.5; km < 30 -> 9.0; km < 80 -> 7.6; else -> 5.8 })
     }
     // The panel steps aside once its new height is known, so this waits for the next frame.
     LaunchedEffect(selected, placing) { if (selected != null || placing) sheet.bottomSheetState.partialExpand() }
@@ -142,7 +167,15 @@ fun RadarApp(model: RadarViewModel) {
                 sheetDragHandle = null,
                 containerColor = Ink.ground,
                 sheetContent = {
-                    HomeSheet(
+                    val kind = state.near
+                    if (kind != null) NearSheet(
+                        kind, from, here == null && me != null, state, s,
+                        onPeek = { peek = it; camera.cover(it.value.toDouble()) },
+                        onLocate = { here = null; locate() },
+                        onHere = { here = camera.center },
+                        onSelect = ::show,
+                        onClose = { near(null) },
+                    ) else HomeSheet(
                         state, s, focus,
                         onFocus = { l ->
                             focus = if (focus == l) null else l
@@ -185,7 +218,8 @@ fun RadarApp(model: RadarViewModel) {
                 )
             } else {
                 if (sheet.bottomSheetState.targetValue != SheetValue.Expanded) {
-                    LiveLine(state, s, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp))
+                    LiveLine(state, s, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 116.dp))
+                    NearChips(state, s, Modifier.statusBarsPadding().padding(top = 66.dp), ::near)
                 }
                 Row(
                     Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 620.dp),
@@ -219,6 +253,7 @@ fun RadarApp(model: RadarViewModel) {
                 }
             }
 
+            BackHandler(state.near != null && selected == null && page == null && !placing) { near(null) }
             AnimatedContent(
                 selected,
                 Modifier.align(Alignment.BottomCenter),
@@ -254,7 +289,7 @@ fun RadarApp(model: RadarViewModel) {
                         when (open) {
                             Page.WILAYA -> WilayaPage(state, s, model::setHome, { page = Page.SETTINGS }, ::show)
                             Page.ALERTS -> AlertsPage(state, s, model::setHome, model::setAlerts, model::readNotices)
-                            Page.EMERGENCY -> EmergencyPage(state, s, locate)
+                            Page.EMERGENCY -> EmergencyPage(state, s, locate, ::near)
                             Page.SETTINGS -> SettingsPage(state, s, { page = null }, model::setLanguage, model::setShade)
                             Page.SEARCH -> SearchPage(state, s, { page = null }) { at, zoom ->
                                 page = null

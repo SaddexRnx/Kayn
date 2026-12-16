@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import io.github.saddexrnx.radardz.core.Danger
 import io.github.saddexrnx.radardz.core.Day
 import io.github.saddexrnx.radardz.core.ReportKind
+import io.github.saddexrnx.radardz.core.UsefulKind
 
 /** The signs of the app, drawn for it as lines on a 24 by 24 grid. The map uses the same ones. */
 enum class Sign(val path: String) {
@@ -60,6 +61,11 @@ enum class Sign(val path: String) {
     TRASH("M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5"),
     REFRESH("M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 4v4h-4"),
     FACTORY("M4 20V10l5 3.5V10l5 3.5V5h4l1.5 15H4zM8 16.8h1.5M13 16.8h1.5"),
+    STAR("M12 4l2.4 5 5.5 .7-4 3.8 1 5.500-4.900-2.700L7.100 19l1-5.500-4-3.800 5.500-.7L12 4z"),
+    GUARD("M12 3.500l7.500 2.700V12c0 4.500-3.200 7.300-7.500 8.800-4.300-1.500-7.500-4.300-7.500-8.800V6.200L12 3.500z"),
+    CROSS("M9.500 4.500h5v5h5v5h-5v5h-5v-5h-5v-5h5z"),
+    DROP("M12 3.500c3 3.800 5.500 6.700 5.500 10.200a5.500 5.500 0 0 1-11 0C6.500 10.200 9 7.300 12 3.500z"),
+    ROUTE("M12 3.500l8.500 8.500-8.500 8.500L3.500 12 12 3.500zM9.500 15v-3.500h5M12.700 9.300l2.200 2.200-2.200 2.200"),
     BACK("M15 5l-7 7 7 7"),
     WORLD("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17");
 
@@ -120,4 +126,24 @@ fun ReportKind.tone(): Tone = when (this) {
     ReportKind.ELECTRICITY, ReportKind.FUEL, ReportKind.PRICE -> Ink.gold
     ReportKind.ROAD, ReportKind.INFRASTRUCTURE -> Ink.violet
     ReportKind.PRODUCT, ReportKind.OTHER -> Ink.green
+}
+
+val UsefulKind.sign: Sign
+    get() = when (this) {
+        UsefulKind.HOSPITAL -> Sign.HOSPITAL
+        UsefulKind.PHARMACY -> Sign.PILL
+        UsefulKind.CLINIC -> Sign.CROSS
+        UsefulKind.RESCUE -> Sign.TRUCK
+        UsefulKind.POLICE -> Sign.STAR
+        UsefulKind.GENDARMERIE -> Sign.GUARD
+        UsefulKind.FUEL -> Sign.FUEL
+        UsefulKind.BLOOD -> Sign.DROP
+    }
+
+fun UsefulKind.tone(): Tone = when (this) {
+    UsefulKind.HOSPITAL, UsefulKind.RESCUE, UsefulKind.BLOOD -> Ink.ember
+    UsefulKind.POLICE, UsefulKind.GENDARMERIE -> Ink.water
+    UsefulKind.CLINIC -> Ink.violet
+    UsefulKind.FUEL -> Ink.gold
+    UsefulKind.PHARMACY -> Ink.green
 }

@@ -24,11 +24,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.PathParser
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.core.graphics.PathParser
 import com.google.gson.JsonObject
 import io.github.saddexrnx.radardz.RadarState
 import io.github.saddexrnx.radardz.core.Danger
@@ -38,6 +38,8 @@ import io.github.saddexrnx.radardz.core.PlacedSpot
 import io.github.saddexrnx.radardz.core.Report
 import io.github.saddexrnx.radardz.core.ReportKind
 import io.github.saddexrnx.radardz.core.SpotKind
+import io.github.saddexrnx.radardz.core.Useful
+import io.github.saddexrnx.radardz.core.UsefulKind
 import io.github.saddexrnx.radardz.core.WilayaWeather
 import io.github.saddexrnx.radardz.core.below
 import io.github.saddexrnx.radardz.data.Layer
@@ -53,7 +55,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -95,6 +99,7 @@ sealed interface Pick {
     data class Tremor(val quake: PlacedQuake) : Pick { override val at get() = quake.quake.at }
     data class Sky(val weather: WilayaWeather) : Pick { override val at get() = weather.wilaya.at }
     data class Mine(val report: Report) : Pick { override val at get() = report.at }
+    data class Spot(val place: Useful) : Pick { override val at get() = place.at }
 }
 
 /** Moves the map. Calls made before the map is ready are kept for later. */
@@ -103,7 +108,7 @@ class MapCamera {
         set(value) { field = value; if (value != null) waiting?.let { waiting = null; it(value) } }
     private var waiting: ((MapLibreMap) -> Unit)? = null
     /** Parts of the map that lie under panels, in dp. */
-    var top = 110.0
+    var top = 160.0
     var bottom = 0.0
     private var width = 0.0
     private var height = 0.0
@@ -150,6 +155,8 @@ class MapCamera {
         get() = map?.cameraPosition?.target?.let { c ->
             below(LatLng(c.latitude, c.longitude), map!!.cameraPosition.zoom + 1, -(bottom - top) / 2)
         } ?: HOME
+
+    val zoom: Double get() = map?.cameraPosition?.zoom ?: 0.0
 
     /** The exact middle of the map, where the pin stands when a place is chosen. */
     val target: LatLng get() = map?.cameraPosition?.target?.let { LatLng(it.latitude, it.longitude) } ?: HOME
@@ -254,6 +261,14 @@ fun FireMap(
             } else emptyList(),
         )
     }
+    LaunchedEffect(style, state.near, state.useful) {
+        val kind = state.near
+        val points = withContext(Dispatchers.Default) {
+            if (kind == null) emptyList()
+            else state.useful?.of(kind).orEmpty().mapIndexed { i, p -> feature(p.at, i) { addProperty("icon", "near-${kind.name}") } }
+        }
+        style?.set("useful", points)
+    }
     LaunchedEffect(style, selected, state.weather) { style?.set("plume", listOfNotNull(plume(selected, state))) }
     LaunchedEffect(style) {
         // Fires breathe slowly. People who switched animations off get a still map.
@@ -279,7 +294,7 @@ fun FireMap(
 private fun find(map: MapLibreMap, at: org.maplibre.android.geometry.LatLng, state: RadarState, reach: Float): Pick? {
     val p = map.projection.toScreenLocation(at)
     val box = RectF(p.x - reach, p.y - reach, p.x + reach, p.y + reach)
-    for (layer in listOf("fires", "reports", "quakes", "weather", "usual")) {
+    for (layer in listOf("useful", "fires", "reports", "quakes", "weather", "usual")) {
         val ids = if (layer == "weather") arrayOf("weather", "weather-warning") else arrayOf(layer)
         val i = map.queryRenderedFeatures(box, *ids).minByOrNull {
             val g = it.geometry() as Point
@@ -287,6 +302,7 @@ private fun find(map: MapLibreMap, at: org.maplibre.android.geometry.LatLng, sta
             hypot(s.x - p.x, s.y - p.y)
         }?.getNumberProperty("i")?.toInt() ?: continue
         return when (layer) {
+            "useful" -> state.near?.let { state.useful?.of(it)?.getOrNull(i) }?.let(Pick::Spot)
             "fires" -> state.fires.getOrNull(i)?.let(Pick::Heat)
             "usual" -> state.usual.getOrNull(i)?.let(Pick::Heat)
             "quakes" -> state.quakes?.getOrNull(i)?.let(Pick::Tremor)
@@ -294,7 +310,7 @@ private fun find(map: MapLibreMap, at: org.maplibre.android.geometry.LatLng, sta
             else -> state.reports.getOrNull(i)?.let(Pick::Mine)
         }
     }
-    if (map.queryRenderedFeatures(box, "fire-groups").isNotEmpty()) {
+    if (map.queryRenderedFeatures(box, "fire-groups", "useful-groups").isNotEmpty()) {
         map.animateCamera(CameraUpdateFactory.newLatLngZoom(at, map.cameraPosition.zoom + 2), 500)
     }
     return null
@@ -358,6 +374,7 @@ private fun addIcons(style: Style, density: Float) {
         style.addImage("watch-${it.name}", badge(it.sign, tone, false))
         style.addImage("strong-${it.name}", badge(it.sign, tone, true))
     }
+    UsefulKind.entries.forEach { style.addImage("near-${it.name}", badge(it.sign, it.tone(), true)) }
     ReportKind.entries.forEach { style.addImage("report-${it.name}", badge(it.sign, it.tone(), true)) }
 }
 
@@ -371,11 +388,14 @@ private fun addLayers(style: Style) {
     style.addSource(
         GeoJsonSource("fires", GeoJsonOptions().withCluster(true).withClusterMaxZoom(7).withClusterRadius(26)),
     )
+    style.addSource(
+        GeoJsonSource("useful", GeoJsonOptions().withCluster(true).withClusterMaxZoom(12).withClusterRadius(38)),
+    )
     for (name in listOf("border", "usual", "quakes", "weather", "reports", "selected", "plume", "me")) style.addSource(GeoJsonSource(name))
 
     style.addLayer(
         LineLayer("border", "border").withProperties(
-            lineColor(if (Ink.dark) 0xFF7FA596.toInt() else 0xFF6F877C.toInt()), lineWidth(1.6f), lineJoin("round"),
+            lineColor(Ink.soft.toArgb()), lineWidth(1.6f), lineJoin("round"),
             // The outline is a simple one, so it steps aside when the map shows the exact border.
             lineOpacity(interpolate(linear(), zoom(), stop(6, .9f), stop(8, 0f))),
         ),
@@ -436,6 +456,19 @@ private fun addLayers(style: Style) {
         SymbolLayer("fire-count", "fires").withFilter(has("point_count")).withProperties(
             textField("{point_count_abbreviated}"), textFont(bold), textSize(14f), textColor(Ink.onEmber.toArgb()), textAllowOverlap(true),
         ),
+    )
+    style.addLayer(
+        CircleLayer("useful-groups", "useful").withFilter(has("point_count")).withProperties(
+            circleRadius(15f), circleColor(text), circleStrokeColor(halo), circleStrokeWidth(2f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("useful-count", "useful").withFilter(has("point_count")).withProperties(
+            textField("{point_count_abbreviated}"), textFont(bold), textSize(12f), textColor(Ink.panel.toArgb()), textAllowOverlap(true),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("useful", "useful").withFilter(not(has("point_count"))).withProperties(iconImage(get("icon")), iconSize(.9f), iconAllowOverlap(true)),
     )
     style.addLayer(
         CircleLayer("selected", "selected").withProperties(

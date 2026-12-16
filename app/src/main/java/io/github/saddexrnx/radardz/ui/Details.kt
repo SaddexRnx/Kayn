@@ -64,6 +64,10 @@ fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSe
                 }
                 Note(s.usualHeatNote, Modifier.padding(top = 14.dp))
             }
+            is Pick.Spot -> {
+                Head(s.name(pick.place), listOf(s.useful(pick.place.kind), s.place(state.ground?.places?.nearest(pick.at))).distinct().joinToString(" · "), s, onClose)
+                PlaceDetails(pick.place, state, s)
+            }
             is Pick.Tremor -> QuakeDetails(pick, state, s, onClose)
             is Pick.Sky -> {
                 Head(s.wilaya(pick.weather.wilaya), s.forecastFor(s.wilaya(pick.weather.wilaya)), s, onClose)

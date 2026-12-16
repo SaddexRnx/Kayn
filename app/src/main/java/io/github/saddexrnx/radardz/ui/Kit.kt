@@ -281,8 +281,9 @@ fun Context.dial(number: String) = open(Intent(Intent.ACTION_DIAL, Uri.parse("te
 private fun LatLng.text() = "%.5f,%.5f".format(Locale.ROOT, lat, lng)
 fun LatLng.link() = "https://www.google.com/maps/search/?api=1&query=${text()}"
 fun Context.openMap(p: LatLng) = open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.text()}?q=${p.text()}")))
-fun Context.findNear(what: String, me: LatLng?) =
-    open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${me?.text() ?: "0,0"}?q=${Uri.encode(what)}")))
+/** The way there, in whatever map app the phone has. */
+fun Context.route(to: LatLng) =
+    open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${to.text()}")))
 
 fun Context.shareText(text: String, photo: Uri? = null) {
     val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text)
