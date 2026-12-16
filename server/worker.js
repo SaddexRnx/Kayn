@@ -61,7 +61,7 @@ async function status(env) {
 
 async function refresh(env, now, withWeather) {
   const doc = (await env.STORE.get("live", "json")) ?? { v: 1, fires: {} };
-  doc.problems = withWeather ? {} : { ...doc.problems };
+  doc.problems = { ...doc.problems };
 
   // A source that fails keeps its last answer, with the time of that answer.
   const take = async (name, get, put) => {
@@ -76,7 +76,7 @@ async function refresh(env, now, withWeather) {
   const jobs = Object.entries(SATELLITES).map(([satellite, source]) =>
     take(satellite, () => fires(env.FIRMS_MAP_KEY, source), (part) => (doc.fires[satellite] = part)));
   jobs.push(take("quakes", () => quakes(now), (part) => (doc.quakes = part)));
-  if (withWeather || !doc.weather) {
+  if (withWeather || !doc.weather || doc.problems.weather || doc.problems.air) {
     const where = `latitude=${LAT}&longitude=${LNG}&timezone=Africa%2FAlgiers`;
     jobs.push(take("weather", () => read("weather", `https://api.open-meteo.com/v1/forecast?${where}&forecast_days=4` +
       "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m" +
