@@ -1,0 +1,10 @@
+name: Places
+on:
+  push:
+    branches: [places-run]
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install osmium && curl -fsSLo a.pbf https://download.geofabrik.de/africa/algeria-latest.osm.pbf && python3 tools/places.py a.pbf places.json && ls -la places.json && gzip -9k places.json && echo BEGINB64 && base64 -w 400 places.json.gz && echo ENDB64
