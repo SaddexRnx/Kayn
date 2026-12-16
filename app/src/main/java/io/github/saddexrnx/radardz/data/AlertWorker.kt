@@ -38,8 +38,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val feed = LiveFeed(applicationContext, ground)
         val fresh = runCatching { feed.load() }.getOrNull() ?: return Result.success()
 
-        val reports = runCatching { ReportFeed(applicationContext, settings).load() }.getOrDefault(emptyList())
-            .filter { ground.places.nearest(it.at)?.commune?.wilaya?.code == home.code && it.id !in settings.mine }
+        val reports = fresh.confirmed.filter { ground.places.nearest(it.at)?.commune?.wilaya?.code == home.code && it.id !in settings.mine }
 
         val now = System.currentTimeMillis()
         val alerts = Alerts.pick(

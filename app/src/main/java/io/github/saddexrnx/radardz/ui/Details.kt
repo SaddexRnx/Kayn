@@ -239,13 +239,17 @@ private fun ReportDetails(r: Report, state: RadarState, s: Strings, onClose: () 
     }
     if (r.text.isNotBlank()) Text(r.text, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodyLarge)
     Gap(18.dp)
-    val answered = r.id in state.answered
+    val answer = state.answered[r.id]
     when {
         mine -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuietButton(s.t("Delete", "Supprimer", "حذف"), Sign.TRASH, Modifier.weight(1f)) { onDelete(r) }
-            MainButton(s.over(r.kind), modifier = Modifier.weight(1.4f), color = Ink.green.on, content = Ink.panel, enabled = !state.sending && !answered) { onAnswer(r, "over") }
+            MainButton(s.over(r.kind), modifier = Modifier.weight(1.4f), color = Ink.green.on, content = Ink.panel, enabled = !state.sending && answer != "over") { onAnswer(r, "over") }
         }
-        answered -> Note(s.t("Thank you, your answer counts.", "Merci, votre réponse compte.", "شكرًا، إجابتك محسوبة."))
+        answer == "yes" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Note(s.t("You confirmed this. Tell people when it ends.", "Vous l'avez confirmé. Prévenez quand c'est fini.", "لقد أكدت هذا. أخبر الناس عندما ينتهي."))
+            MainButton(s.over(r.kind), modifier = Modifier.fillMaxWidth(), color = Ink.green.on, content = Ink.panel, enabled = !state.sending) { onAnswer(r, "over") }
+        }
+        answer != null -> Note(s.t("Thank you, your answer counts.", "Merci, votre réponse compte.", "شكرًا، إجابتك محسوبة."))
         else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MainButton(s.t("Me too", "Moi aussi", "أنا أيضًا"), modifier = Modifier.weight(1f), color = tone.on, content = Ink.panel, enabled = !state.sending) { onAnswer(r, "yes") }
             QuietButton(s.over(r.kind), modifier = Modifier.weight(1.2f)) { onAnswer(r, "over") }
@@ -254,7 +258,7 @@ private fun ReportDetails(r: Report, state: RadarState, s: Strings, onClose: () 
     state.refusal?.let { Note(s.refusal(it), Modifier.padding(top = 10.dp), Ink.ember.on) }
     Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
         QuietButton(s.share, Sign.SHARE, Modifier.weight(1f)) { context.shareText(reportText(r, place, s)) }
-        if (!mine && !answered) QuietButton(s.t("This is wrong", "C'est faux", "هذا خاطئ"), modifier = Modifier.weight(1f)) { onAnswer(r, "wrong") }
+        if (!mine && answer == null) QuietButton(s.t("This is wrong", "C'est faux", "هذا خاطئ"), modifier = Modifier.weight(1f)) { onAnswer(r, "wrong") }
     }
 }
 

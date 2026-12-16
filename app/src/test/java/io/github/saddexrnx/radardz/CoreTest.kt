@@ -191,11 +191,14 @@ class CoreTest {
         assertEquals(Report("a", ReportKind.WATER, "depuis \"8h\"", LatLng(36.723, 3.169), 5, 7, 2), list[0])
     }
 
-    @Test fun `my new report stays visible until the server's list has it`() {
-        val mine = report("new", time = 100_000)
-        assertEquals(listOf("new", "a"), Report.merge(listOf(report("a")), listOf(mine), 160_000).map { it.id })
-        assertEquals(listOf("new"), Report.merge(listOf(mine.copy(yes = 3)), listOf(mine), 160_000).map { it.id })
-        assertEquals("not for ever", 0, Report.merge(emptyList(), listOf(mine), 100_000 + 6 * 60_000).size)
+    @Test fun `what I just did shows until the server's list has it`() {
+        val mine = report("new", yes = 1)
+        fun done(r: Report?, id: String = "new") = mapOf(id to Report.Done(r, 100_000))
+        assertEquals(listOf("new", "a"), Report.merge(listOf(report("a")), done(mine), 160_000).map { it.id })
+        assertEquals("an older count doesn't undo my answer", 1, Report.merge(listOf(report("new", 0)), done(mine), 160_000).single().yes)
+        assertEquals("a newer count wins", 3, Report.merge(listOf(report("new", 3)), done(mine), 160_000).single().yes)
+        assertEquals("a deleted one stays away", 0, Report.merge(listOf(report("a")), done(null, "a"), 160_000).size)
+        assertEquals("not for ever", 0, Report.merge(emptyList(), done(mine), 100_000 + 6 * 60_000).size)
     }
 
     @Test fun `only confirmed reports alert`() {

@@ -18,12 +18,12 @@ const PUBLIC_KEY = "sb_publishable_cP0Kh_OmG6rjVRN3DaNhvw_SZlwqSYF";
 const memory = {}; // name -> { text, tag, until }: saves storage reads while this copy of the server is awake
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (request.method === "POST") {
-      if (path === "/v1/reports") return change(request, env, ctx, addReport);
-      if (path === "/v1/votes") return change(request, env, ctx, vote);
-      if (path === "/v1/remove") return change(request, env, ctx, remove);
+      if (path === "/v1/reports") return change(request, env, addReport);
+      if (path === "/v1/votes") return change(request, env, vote);
+      if (path === "/v1/remove") return change(request, env, remove);
       return json({ error: "not found" }, 404);
     }
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method" }, 405);
@@ -82,7 +82,10 @@ async function database(name, values) {
   return response.json();
 }
 
-/** Copies the open reports to storage, where the phones read them. Writes only when something changed. */
+/**
+ * Copies the open reports to storage, where the phones read them. Only the two-minute timer does this, and only
+ * when something changed: the free plan allows 1,000 writes a day, and a busy day must not freeze the map.
+ */
 async function syncReports(env, make = false) {
   const list = JSON.stringify(await database("radar_list", { p_gate: await gate(env, make) }));
   if (list === (await env.STORE.get("reports"))) return;
@@ -93,7 +96,7 @@ async function syncReports(env, make = false) {
 
 const DEVICE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-async function change(request, env, ctx, action) {
+async function change(request, env, action) {
   let body;
   try {
     const text = await request.text();
@@ -110,7 +113,6 @@ async function change(request, env, ctx, action) {
     const day = new Date().toISOString().slice(0, 10);
     const net = await fingerprint(secret + day + (request.headers.get("CF-Connecting-IP") ?? ""));
     const answer = await action({ p_gate: secret, p_device: device }, net, body);
-    if (!answer.error) ctx.waitUntil(syncReports(env).catch(() => {}));
     return json(answer, answer.error === "slow" ? 429 : answer.error ? 409 : 200);
   } catch {
     return json({ error: "down" }, 503);
@@ -173,6 +175,8 @@ async function refresh(env, now, withWeather) {
       (part) => (doc.air = part)));
   }
   await Promise.all(jobs);
+  // Confirmed reports travel with the rest, so the hourly look of a phone stays a single request.
+  doc.reports = ((await env.STORE.get("reports", "json")) ?? []).filter((r) => r.yes >= 2);
   doc.at = now;
   await env.STORE.put("live", JSON.stringify(doc), { metadata: { at: now } });
 }

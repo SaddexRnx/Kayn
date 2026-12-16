@@ -1,8 +1,8 @@
 # Radar DZ
 
-An Android app that shows what is happening in Algeria: possible fires, earthquakes, weather and sandstorms. Arabic, French and English.
+An Android app that shows what is happening in Algeria: possible fires, earthquakes, weather, and what people report, like water cuts and closed roads. Arabic, French and English.
 
-Everything on the map comes from a real source with its real time. If no satellite has passed, the app says so. It never says "all clear".
+Everything on the map comes from a real source with its real time, or from people, and then it says how many confirmed it. If no satellite has passed, the app says so. It never says "all clear".
 
 ## What it does
 
@@ -10,10 +10,11 @@ Everything on the map comes from a real source with its real time. If no satelli
 - **Flares and factories** that glow almost every day are small grey dots, not fires.
 - **Earthquakes** of the last 7 days, with magnitude, depth and what it usually feels like.
 - **Weather** for the 69 wilayas, with signs for heat, wind, heavy rain, storms, snow, sand and fire weather.
-- **Maps**: dark, streets, or NASA's photo of yesterday from space.
+- **Public reports**: water and power cuts, closed roads, accidents and more, without an account. Others tap "Me too", "It's over" or "This is wrong". Old ones disappear by themselves.
+- **My wilaya**: four days of weather, tomorrow's fire risk, and what happens around you.
 - **Alerts** for your wilaya, about every hour, also when the app is closed.
-- **Reports**: 12 kinds, with a place and a photo. They stay on your phone and you send them to whoever you choose.
-- **Near me**, **search** (69 wilayas, about 1,500 communes) and **emergency** numbers: Civil Protection 1021, Police 1548, Gendarmerie 1055.
+- **Emergency**: Civil Protection 1021, Police 1548, Gendarmerie 1055, the nearest hospital, pharmacy and fire station, an "I'm safe" message, and guides that work offline (heater gas, earthquake, flood, forest fire).
+- **Maps**: light, dark, or NASA's photo of yesterday from space. **Search** in 69 wilayas and about 1,500 communes.
 - **Offline**: the last data and the map you have already seen stay available.
 
 ## What it can't do
@@ -31,14 +32,17 @@ You need JDK 17 and the Android SDK (Android Studio installs both).
 
 GitHub builds every pull request too. The APK is under **Actions → the run → Artifacts**.
 
-### NASA key (optional)
+### Server
 
-Without a key, updating the fires takes about 10 MB. With a [free key](https://firms.modaps.eosdis.nasa.gov/api/map_key/) it takes a few KB. There are two ways to use it:
+The app talks to one small server, in [`server/`](server), on Cloudflare's free plan. It asks NASA, the earthquake and the weather services every 15 minutes for everybody, so the number of users doesn't use up their limits. The NASA key is a secret on that server (`FIRMS_MAP_KEY`) and is never in the app or in this repository.
 
-- In the app: **Settings → NASA key**. Only for that phone.
-- For every build: add `FIRMS_MAP_KEY` in the repository's **Settings → Secrets and variables → Actions**, or in `local.properties`. It ends up inside the APK, so anyone can extract it.
+Reports are in a Supabase database. [`server/reports.sql`](server/reports.sql) creates it, with the rules: 5 reports an hour per phone, no phone numbers or links, places rounded to about 100 m. Phones never reach the database, only the server does. To hide a bad report, run this in Supabase's SQL editor:
 
-Never put a key in the code.
+```
+update radar.reports set hidden = true where id = '...';
+```
+
+To run your own copy, set your addresses in `server/wrangler.jsonc`, `server/worker.js` and `SERVER` in `app/build.gradle.kts`.
 
 ### Signed release
 
@@ -51,6 +55,7 @@ Set `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` as environ
 | `core/` | Places, fires, earthquakes, weather and the alert rules. No Android code, covered by tests. |
 | `data/` | Downloads, settings, location, hourly alerts |
 | `ui/` | Map, screens and the three languages |
+| `server/` | The server and the database of the reports |
 
 ## Sources
 
