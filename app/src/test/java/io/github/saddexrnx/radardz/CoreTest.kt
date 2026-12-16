@@ -10,33 +10,17 @@ class CoreTest {
     private val border = Outline.parse(asset("border.tsv"))
     private val places = Places.parse(asset("wilayas.tsv"), asset("communes.tsv"))
     private val sites = Fires.parseSites(asset("heat_sites.tsv"))
-    private val view = MapView(LatLng(29.5, 3.0), 5.3, 1080.0, 2000.0, 2.0)
     private val head = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,confidence,version,bright_ti5,frp,daynight\n"
 
     private fun at(lat: Double, lng: Double, power: Double = 5.0, time: Long = 0, sat: String = "NOAA-20") =
         Detection(LatLng(lat, lng), time, sat, Certainty.NORMAL, power)
 
-    @Test fun `the ground follows the finger`() {
+    @Test fun `a point can be moved out from under a panel`() {
         val algiers = LatLng(36.75, 3.05)
-        val before = view.toScreen(algiers)
-        val after = view.pan(100.0, 40.0).toScreen(algiers)
-        assertEquals(before.x + 100, after.x, 0.5)
-        assertEquals(before.y + 40, after.y, 0.5)
-    }
-
-    @Test fun `many small drags add up`() {
-        val p = LatLng(33.0, 3.0)
-        var v = view
-        repeat(10) { v = v.pan(10.0, 0.0) }
-        assertEquals(view.toScreen(p).x + 100, v.toScreen(p).x, 0.5)
-    }
-
-    @Test fun `zooming keeps the place under the fingers`() {
-        val place = view.toLatLng(300.0, 800.0)
-        val s = view.zoomBy(2.0, 300.0, 800.0)
-        assertEquals(6.3, s.zoom, 1e-9)
-        assertEquals(300.0, s.toScreen(place).x, 0.5)
-        assertEquals(800.0, s.toScreen(place).y, 0.5)
+        val center = below(algiers, 9.0, 120.0)
+        assertEquals(120.0, Mercator.toWorld(center, 9.0).y - Mercator.toWorld(algiers, 9.0).y, 0.01)
+        assertEquals(algiers.lng, center.lng, 1e-9)
+        assertTrue(center.lat < algiers.lat)
     }
 
     @Test fun `neighbours are not Algeria`() {
@@ -110,5 +94,63 @@ class CoreTest {
         val d = listOf(at(36.6, 4.6, 12.0, 1797296040000L), at(31.7, 6.0, 1.5, 1797299640000L, "Suomi NPP"))
         val back = Fires.parse(Fires.write(d).reader().buffered()) { true }
         assertEquals(d, back)
+    }
+
+    private val w16 = places.wilayas.first { it.code == 16 }
+
+    @Test fun `earthquakes are read from both agencies`() {
+        val emsc = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[4.1,36.6,-10.0]},"id":"20261215_0000123","properties":{"unid":"20261215_0000123","time":"2026-12-15T00:54:00.1Z","flynn_region":"NORTHERN ALGERIA","lat":36.6,"lon":4.1,"depth":10.0,"mag":3.4}}]}"""
+        val usgs = """{"features":[{"type":"Feature","properties":{"mag":4.2,"time":1797296040000},"geometry":{"type":"Point","coordinates":[4.1,36.6,10]},"id":"us1"},{"properties":{"mag":null,"time":1},"geometry":{"coordinates":[1,2,3]},"id":"x"}]}"""
+        val a = Quakes.parse(emsc).single()
+        assertEquals(3.4, a.magnitude, 0.0)
+        assertEquals(1797296040000, a.time)
+        assertEquals(10.0, a.depthKm, 0.0)
+        assertEquals(4.2, Quakes.parse(usgs).single().magnitude, 0.0)
+        assertTrue(Quakes.parse("").isEmpty())
+    }
+
+    private fun day(temp: Double = 20.0, humidity: Int = 50, wind: Double = 10.0, max: Double = 22.0, gust: Double = 20.0, rain: Double = 0.0, code: Int = 1, dust: Double? = 20.0) =
+        WilayaWeather(w16, temp, humidity, wind, max, gust, rain, code, dust)
+
+    @Test fun `weather goes to the right wilaya and missing dust is not zero`() {
+        val one = """{"current":{"temperature_2m":12.5,"relative_humidity_2m":80,"wind_speed_10m":9.1},"daily":{"temperature_2m_max":[15.0],"wind_gusts_10m_max":[31.0],"precipitation_sum":[2.5],"weather_code":[61]}}"""
+        val two = one.replace("12.5", "30.0")
+        val list = Weather.parse("[$one,$two]", """[{"current":{"dust":512.0}},{"current":{"dust":null}}]""", places.wilayas.take(2))
+        assertEquals(1, list[0].wilaya.code)
+        assertEquals(512.0, list[0].dust!!, 0.0)
+        assertEquals(30.0, list[1].temperature, 0.0)
+        assertNull(list[1].dust)
+    }
+
+    @Test fun `warnings follow the written limits`() {
+        assertTrue(day().warnings.isEmpty())
+        assertEquals(listOf(Warning(Danger.HEAT, true)), day(max = 46.0).warnings)
+        assertEquals(listOf(Warning(Danger.WIND, false)), day(gust = 75.0).warnings)
+        assertEquals(listOf(Warning(Danger.DUST, true)), day(dust = 1500.0).warnings)
+        assertTrue(Warning(Danger.FIRE_WEATHER, true) in day(temp = 35.0, humidity = 20, wind = 35.0).warnings)
+        assertEquals(Danger.STORM, day(code = 95).warnings.single().danger)
+    }
+
+    @Test fun `alerts are for my wilaya, once`() {
+        val now = 1797296040000
+        fun fire(lat: Double, lng: Double) = PlacedSpot(
+            Spot(SpotKind.POSSIBLE_FIRE, LatLng(lat, lng), now, now, 1, 5.0, listOf("NOAA-20"), Certainty.NORMAL), places.nearest(LatLng(lat, lng)),
+        )
+        fun quake(mag: Double, at: LatLng) = PlacedQuake(Quake("q$mag", at, mag, 10.0, now), null)
+        val alerts = Alerts.pick(
+            w16, listOf(fire(36.70, 3.1), fire(22.8, 5.5)),
+            listOf(quake(3.5, LatLng(36.5, 3.3)), quake(2.0, w16.at), quake(6.0, LatLng(35.0, 8.0)), quake(4.0, LatLng(23.0, 5.0))),
+            listOf(day(max = 46.0)), now,
+        )
+        assertEquals(1, alerts.count { it is Alert.Fire })
+        assertEquals(2, alerts.count { it is Alert.Tremor })
+        assertEquals(1, alerts.count { it is Alert.Sky })
+        assertEquals(alerts.map { it.key }, alerts.map { it.key }.distinct())
+    }
+
+    @Test fun `my reports survive closing the app`() {
+        val r = Report(5, ReportKind.WATER, "Plus d'eau \"depuis\" hier\nrue 3", LatLng(36.7, 3.1), 7)
+        assertEquals(listOf(r), Report.read(Report.write(listOf(r))))
+        assertTrue(Report.read("broken").isEmpty())
     }
 }

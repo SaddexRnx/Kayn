@@ -23,7 +23,6 @@ jobs:
       - name: Test and build
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
-          CARTO_KEY: ${{ secrets.CARTO_KEY }}
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:

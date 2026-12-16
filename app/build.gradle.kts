@@ -22,10 +22,10 @@ android {
     applicationId = "io.github.saddexrnx.radardz"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1"
+    versionCode = 3
+    versionName = "1.2"
     buildConfigField("String", "FIRMS_MAP_KEY", "\"${key("FIRMS_MAP_KEY")}\"")
-    buildConfigField("String", "CARTO_KEY", "\"${key("CARTO_KEY")}\"")
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
   }
 
   signingConfigs {
@@ -68,6 +68,9 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.kotlinx.coroutines.android)
+  implementation(libs.androidx.work)
+  implementation(libs.maplibre)
   implementation(libs.okhttp)
   testImplementation(libs.junit)
+  testImplementation(libs.json)
 }

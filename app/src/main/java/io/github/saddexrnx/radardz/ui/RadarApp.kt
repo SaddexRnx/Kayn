@@ -25,17 +25,16 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,13 +53,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -73,38 +74,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.saddexrnx.radardz.PlacedSpot
 import io.github.saddexrnx.radardz.RadarState
 import io.github.saddexrnx.radardz.RadarViewModel
-import io.github.saddexrnx.radardz.core.LatLng
-import io.github.saddexrnx.radardz.data.TileStore
-import kotlinx.coroutines.launch
+import io.github.saddexrnx.radardz.data.Layer
 
-private enum class Page { LATEST, NEAR, EMERGENCY, SEARCH, ABOUT }
+private enum class Page { LATEST, REPORT, NEAR, EMERGENCY, SEARCH, ALERTS, SETTINGS, MAP }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RadarApp(model: RadarViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val s = Strings.of(state.language)
-    val context = LocalContext.current
-    val tiles = remember { TileStore(context.applicationContext) }
-    val camera = rememberMapCamera()
-    val scope = rememberCoroutineScope()
+    val camera = remember { MapCamera() }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
-    var selected by remember { mutableStateOf<PlacedSpot?>(null) }
+    var selected by remember { mutableStateOf<Pick?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.autoUpdate() }
     LaunchedEffect(state.me) {
-        if (page == Page.NEAR && state.insideAlgeria == true) state.me?.let { camera.flyTo(it, 9.0) }
+        if (page == Page.NEAR && state.insideAlgeria == true) state.me?.let { camera.flyTo(it, 8.0, covered = 300.0) }
     }
     BackHandler(selected != null) { selected = null }
 
-    fun fly(to: LatLng, zoom: Double) = scope.launch { camera.flyTo(to, zoom) }
-    fun show(spot: PlacedSpot) {
+    fun show(pick: Pick) {
         page = null
-        selected = spot
-        fly(spot.spot.at, 9.0)
+        selected = pick
+        camera.flyTo(pick.at, if (pick is Pick.Sky) 7.0 else 8.5, covered = 330.0)
     }
 
     CompositionLocalProvider(
@@ -117,7 +111,8 @@ fun RadarApp(model: RadarViewModel) {
                 NavigationBar(containerColor = Ink.panel) {
                     Tab(s.map, Icons.Default.Place, page == null) { page = null }
                     Tab(s.latest, Icons.AutoMirrored.Filled.List, page == Page.LATEST) { page = Page.LATEST }
-                    Tab(s.nearMe, Icons.Default.LocationOn, page == Page.NEAR) { page = Page.NEAR }
+                    Tab(s.t("Report", "Signaler", "بلّغ"), Icons.Default.Add, page == Page.REPORT) { page = Page.REPORT }
+                    Tab(s.t("Near me", "Près de moi", "حولي"), Icons.Default.LocationOn, page == Page.NEAR) { page = Page.NEAR }
                     Tab(s.emergency, Icons.Default.Call, page == Page.EMERGENCY, urgent = true) { page = Page.EMERGENCY }
                 }
             },
@@ -125,37 +120,40 @@ fun RadarApp(model: RadarViewModel) {
             Box(Modifier.fillMaxSize().padding(inner)) {
                 FireMap(
                     camera = camera,
-                    tiles = tiles,
-                    border = state.ground?.border,
-                    fires = state.fires,
-                    usual = state.usual,
+                    state = state,
                     selected = selected,
-                    me = state.me,
-                    now = state.now,
                     description = "${s.map}. ${headline(state, s)}",
                     onSelect = { selected = it },
                     modifier = Modifier.fillMaxSize(),
                 )
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TopPanel(state, s, model.updateIsLight, { page = Page.SEARCH }, { page = Page.ABOUT }, model::setLanguage, model::update)
-                    HourChips(state, s, model::setHours)
+                    TopPanel(state, s, { page = it }, model::update)
+                    LayerChips(state, s, model::setHours, model::toggle)
                 }
                 if (selected == null) {
-                    Column(Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MapButton(s.zoomIn, Icons.Default.Add) { camera.zoomBy(2.0) }
-                        MapButton(s.zoomOut, null) { camera.zoomBy(0.5) }
-                        MapButton(s.wholeCountry, Icons.Default.Home) { scope.launch { camera.home() } }
+                    Column(
+                        Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 10.dp, bottom = 34.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MapButton(s.t("Map style and layers", "Style et couches", "نمط الخريطة والطبقات"), LayersIcon) { page = Page.MAP }
+                        MapButton(s.zoomIn, Icons.Default.Add) { camera.zoomBy(1.0) }
+                        MapButton(s.zoomOut, null) { camera.zoomBy(-1.0) }
+                        MapButton(s.wholeCountry, Icons.Default.Home) { camera.home() }
                     }
                 }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                     Text(
-                        if (tiles.isCarto) "© OpenStreetMap contributors © CARTO · NASA FIRMS" else "© OpenStreetMap contributors · NASA FIRMS",
+                        "© OpenMapTiles © OpenStreetMap · NASA · EMSC · Open-Meteo",
                         Modifier.align(Alignment.Start).background(Ink.night.copy(alpha = .75f)).padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                         color = Ink.soft,
                     )
-                    selected?.let {
-                        SpotCard(it, s, state.now, Modifier.padding(10.dp).widthIn(max = 560.dp)) { selected = null }
+                    selected?.let { pick ->
+                        PickCard(
+                            pick, state, s, Modifier.align(Alignment.CenterHorizontally).padding(10.dp).widthIn(max = 560.dp),
+                            onClose = { selected = null },
+                            onDelete = { model.deleteReport(it); selected = null },
+                        )
                     }
                 }
             }
@@ -172,12 +170,18 @@ fun RadarApp(model: RadarViewModel) {
                     Page.LATEST -> LatestSheet(state, s, ::show)
                     Page.NEAR -> NearMeSheet(state, s, model::locate, model::locationDenied, ::show)
                     Page.EMERGENCY -> EmergencySheet(s)
-                    Page.ABOUT -> AboutSheet(state, s)
+                    Page.ALERTS -> AlertsSheet(state, s, model::setHome, model::setAlerts, model::readNotices)
+                    Page.SETTINGS -> SettingsSheet(state, s, model::setLanguage, model::setHome, model::setNasaKey)
+                    Page.MAP -> MapSheet(state, s, model::setLook, model::toggle)
+                    Page.REPORT -> {
+                        val center = remember { camera.center }
+                        ReportSheet(state, s, center, { model.addReport(it); page = null }, { page = Page.EMERGENCY })
+                    }
                     Page.SEARCH -> state.ground?.let { ground ->
                         SearchSheet(ground.places, s) { at, zoom ->
                             page = null
                             selected = null
-                            fly(at, zoom)
+                            camera.flyTo(at, zoom - 1)
                         }
                     }
                 }
@@ -185,6 +189,14 @@ fun RadarApp(model: RadarViewModel) {
         }
     }
 }
+
+/** Three sheets on top of each other. */
+private val LayersIcon: ImageVector = ImageVector.Builder("Layers", 24.dp, 24.dp, 24f, 24f).apply {
+    path(fill = SolidColor(Color.White)) {
+        moveTo(12f, 2.5f); lineTo(21f, 8.5f); lineTo(12f, 14.5f); lineTo(3f, 8.5f); close()
+        moveTo(5f, 12f); lineTo(3f, 13.3f); lineTo(12f, 19.3f); lineTo(21f, 13.3f); lineTo(19f, 12f); lineTo(12f, 16.7f); close()
+    }
+}.build()
 
 /** The one line that matters. It never says "all clear", only what was or wasn't seen. */
 private fun headline(state: RadarState, s: Strings): String = when {
@@ -195,23 +207,17 @@ private fun headline(state: RadarState, s: Strings): String = when {
 }
 
 @Composable
-private fun TopPanel(
-    state: RadarState,
-    s: Strings,
-    light: Boolean,
-    onSearch: () -> Unit,
-    onAbout: () -> Unit,
-    onLanguage: (Language) -> Unit,
-    onUpdate: () -> Unit,
-) {
+private fun TopPanel(state: RadarState, s: Strings, onPage: (Page) -> Unit, onUpdate: () -> Unit) {
     val context = LocalContext.current
     Surface(shape = RoundedCornerShape(18.dp), color = Ink.panel) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("RADAR DZ", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black))
-                IconButton(onSearch) { Icon(Icons.Default.Search, s.search) }
-                IconButton(onAbout) { Icon(Icons.Default.Info, s.about) }
-                LanguageMenu(state.language, onLanguage)
+                IconButton({ onPage(Page.SEARCH) }) { Icon(Icons.Default.Search, s.search) }
+                IconButton({ onPage(Page.ALERTS) }) {
+                    Icon(Icons.Default.Notifications, s.alerts, tint = if (state.alerts) Ink.blue else Ink.text)
+                }
+                IconButton({ onPage(Page.SETTINGS) }) { Icon(Icons.Default.Settings, s.t("Settings", "Réglages", "الإعدادات")) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -237,49 +243,35 @@ private fun TopPanel(
                 TextButton(onUpdate, Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Default.Refresh, null, tint = Ink.blue)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (light) s.update else s.updateHeavy, color = Ink.blue, style = MaterialTheme.typography.labelLarge)
+                    Text(if (state.hasNasaKey) s.update else s.updateHeavy, color = Ink.blue, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
 }
 
+/** The time span, then one switch for each kind of news with how many there are. */
 @Composable
-private fun LanguageMenu(current: Language, onPick: (Language) -> Unit) {
+private fun LayerChips(state: RadarState, s: Strings, onHours: (Int) -> Unit, onToggle: (Layer) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton({ open = true }) {
-            Text(
-                when (current) { Language.ARABIC -> "ع"; Language.FRENCH -> "FR"; Language.ENGLISH -> "EN" },
-                Modifier.semantics { contentDescription = current.label },
-                color = Ink.text,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-        DropdownMenu(open, { open = false }, containerColor = Ink.raised) {
-            Language.entries.forEach {
-                DropdownMenuItem({ Text(it.label, style = MaterialTheme.typography.bodyLarge) }, { open = false; onPick(it) })
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box {
+            Choice("${s.lastHours(state.hours)} ▾", false) { open = true }
+            DropdownMenu(open, { open = false }, containerColor = Ink.raised) {
+                for (h in listOf(6, 12, 24)) {
+                    DropdownMenuItem({ Text(s.lastHours(h), style = MaterialTheme.typography.bodyLarge) }, { open = false; onHours(h) })
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun HourChips(state: RadarState, s: Strings, onPick: (Int) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (h in listOf(6, 12, 24)) {
-            FilterChip(
-                selected = state.hours == h,
-                onClick = { onPick(h) },
-                label = { Text(s.lastHours(h), style = MaterialTheme.typography.labelLarge) },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Ink.panel,
-                    labelColor = Ink.soft,
-                    selectedContainerColor = Ink.text,
-                    selectedLabelColor = Ink.night,
-                ),
-                modifier = Modifier.heightIn(min = 40.dp),
-            )
+        for (layer in Layer.entries) {
+            val count = when (layer) {
+                Layer.FIRES -> state.fires.size.takeIf { state.checkedAt != null && !state.nothingPassed }
+                Layer.QUAKES -> state.quakes?.size
+                Layer.WEATHER -> state.warned.size.takeIf { it > 0 }
+                Layer.HEAT -> null
+                Layer.REPORTS -> if (state.reports.isEmpty()) continue else state.reports.size
+            }
+            Choice(layerName(layer, s) + (count?.let { " $it" } ?: ""), layer in state.layers) { onToggle(layer) }
         }
     }
 }

@@ -21,6 +21,8 @@ object Ink {
     val older = Color(0xFFFB8C00)
     val oldest = Color(0xFFFFC04D)
     val usual = Color(0xFF8A97AA)
+    val quake = Color(0xFFC79BFF)
+    val report = Color(0xFF4ADE80)
     val call = Color(0xFFD92D20)
 }
 

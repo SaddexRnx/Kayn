@@ -1,7 +1,9 @@
 package io.github.saddexrnx.radardz.ui
 
 import io.github.saddexrnx.radardz.core.Certainty
+import io.github.saddexrnx.radardz.core.Danger
 import io.github.saddexrnx.radardz.core.Nearest
+import io.github.saddexrnx.radardz.core.ReportKind
 import io.github.saddexrnx.radardz.core.Wilaya
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -90,6 +92,46 @@ class Strings(
             minutes < 48 * 60 -> hoursAgo((minutes / 60.0).roundToInt())
             else -> daysAgo(minutes / 1440)
         }
+    }
+
+    /** For short texts that are used in one place only. */
+    fun t(en: String, fr: String, ar: String): String = when (language) {
+        Language.ENGLISH -> en
+        Language.FRENCH -> fr
+        Language.ARABIC -> ar
+    }
+
+    val alerts get() = t("Alerts", "Alertes", "التنبيهات")
+    fun quake(magnitude: Double): String {
+        val m = "%.1f".format(Locale.ROOT, magnitude)
+        return t("Earthquake $m", "Séisme $m", "زلزال $m")
+    }
+    fun forecastFor(place: String) =
+        t("Forecast for today in $place", "Prévision du jour à $place", "توقعات اليوم في $place")
+
+    fun danger(d: Danger): String = when (d) {
+        Danger.HEAT -> t("Heat", "Forte chaleur", "حر شديد")
+        Danger.WIND -> t("Strong wind", "Vent fort", "رياح قوية")
+        Danger.RAIN -> t("Heavy rain", "Fortes pluies", "أمطار غزيرة")
+        Danger.STORM -> t("Thunderstorm", "Orage", "عاصفة رعدية")
+        Danger.SNOW -> t("Snow", "Neige", "ثلوج")
+        Danger.DUST -> t("Sand and dust", "Vent de sable", "زوابع رملية")
+        Danger.FIRE_WEATHER -> t("Fire weather: hot, dry, windy", "Temps à feu : chaud, sec, venteux", "طقس مساعد على الحرائق: حار وجاف وعاصف")
+    }
+
+    fun report(k: ReportKind): String = when (k) {
+        ReportKind.FIRE -> t("Fire", "Feu", "حريق")
+        ReportKind.FLOOD -> t("Flood", "Inondation", "فيضان")
+        ReportKind.WEATHER -> t("Bad weather", "Intempéries", "طقس سيئ")
+        ReportKind.ROAD -> t("Road closed", "Route coupée", "طريق مقطوع")
+        ReportKind.ACCIDENT -> t("Accident", "Accident", "حادث مرور")
+        ReportKind.WATER -> t("Water cut", "Coupure d'eau", "انقطاع الماء")
+        ReportKind.ELECTRICITY -> t("Power cut", "Coupure de courant", "انقطاع الكهرباء")
+        ReportKind.FUEL -> t("Fuel shortage", "Pénurie de carburant", "نقص الوقود")
+        ReportKind.PRODUCT -> t("Product shortage", "Pénurie de produits", "ندرة السلع")
+        ReportKind.PRICE -> t("Price surge", "Hausse des prix", "ارتفاع الأسعار")
+        ReportKind.INFRASTRUCTURE -> t("Damaged road or building", "Route ou bâtiment abîmé", "طريق أو مبنى متضرر")
+        ReportKind.OTHER -> t("Other", "Autre", "أخرى")
     }
 
     fun wilaya(w: Wilaya): String = if (language == Language.ARABIC) w.nameAr else w.nameFr

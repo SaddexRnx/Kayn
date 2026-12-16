@@ -1,246 +1,402 @@
 package io.github.saddexrnx.radardz.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import io.github.saddexrnx.radardz.PlacedSpot
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.gson.JsonObject
+import io.github.saddexrnx.radardz.RadarState
+import io.github.saddexrnx.radardz.core.Danger
 import io.github.saddexrnx.radardz.core.LatLng
-import io.github.saddexrnx.radardz.core.MapView
-import io.github.saddexrnx.radardz.core.Outline
-import io.github.saddexrnx.radardz.core.SpotKind
-import io.github.saddexrnx.radardz.data.TileStore
-import kotlin.math.floor
+import io.github.saddexrnx.radardz.core.PlacedQuake
+import io.github.saddexrnx.radardz.core.PlacedSpot
+import io.github.saddexrnx.radardz.core.Report
+import io.github.saddexrnx.radardz.core.ReportKind
+import io.github.saddexrnx.radardz.core.WilayaWeather
+import io.github.saddexrnx.radardz.core.below
+import io.github.saddexrnx.radardz.data.FireFeed
+import io.github.saddexrnx.radardz.data.Layer
+import io.github.saddexrnx.radardz.data.MapLook
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.has
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.not
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.toColor
+import org.maplibre.android.style.expressions.Expression.zoom
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory.*
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 
-/** Where the map is looking. All movement goes through [MapView], which the tests cover. */
-@Stable
-class MapCamera(center: LatLng = HOME, zoom: Double = -1.0) {
-    var view by mutableStateOf(MapView(center, zoom, 0.0, 0.0))
-        private set
+/** Something on the map that can be tapped. */
+sealed interface Pick {
+    val at: LatLng
 
-    private var covered = 0.0
+    data class Heat(val spot: PlacedSpot) : Pick { override val at get() = spot.spot.at }
+    data class Tremor(val quake: PlacedQuake) : Pick { override val at get() = quake.quake.at }
+    data class Sky(val weather: WilayaWeather) : Pick { override val at get() = weather.wilaya.at }
+    data class Mine(val report: Report) : Pick { override val at get() = report.at }
+}
 
-    /** [covered] is the height of the panel that lies over the top of the map. */
-    fun resize(width: Int, height: Int, unit: Double, covered: Double) {
-        this.covered = covered
-        val first = view.zoom < 0
-        view = view.copy(width = width.toDouble(), height = height.toDouble(), unit = unit)
-        if (first) view = homeView()
+/** Moves the map. Calls made before the map is ready are kept for later. */
+class MapCamera {
+    internal var map: MapLibreMap? = null
+        set(value) { field = value; if (value != null) waiting?.let { waiting = null; it(value) } }
+    private var waiting: ((MapLibreMap) -> Unit)? = null
+    private var width = 0.0
+    private var height = 0.0
+
+    internal fun resize(width: Double, height: Double) {
+        val first = this.width == 0.0
+        this.width = width
+        this.height = height
+        if (first) home(animated = false)
     }
+
+    private fun with(action: (MapLibreMap) -> Unit) { map?.let(action) ?: run { waiting = action } }
+
+    fun zoomBy(steps: Double) = with { it.animateCamera(CameraUpdateFactory.zoomBy(steps), 250) }
+
+    /** [covered] is the height of the card that will lie over the bottom of the map. */
+    fun flyTo(at: LatLng, zoom: Double, covered: Double = 0.0) = with { go(it, at, zoom, (covered - TOP) / 2, true) }
 
     /** The whole country, in the part of the map that the top panel leaves free. */
-    private fun homeView(): MapView {
-        val fit = min(view.width / 22.0, (view.height - covered) / 22.0) / view.unit
-        val zoom = (ln(fit * 360.0 / 256.0) / ln(2.0)).coerceIn(MapView.MIN_ZOOM, 7.0)
-        return view.copy(center = HOME, zoom = zoom).pan(0.0, covered / 2)
+    fun home(animated: Boolean = true) = with {
+        val fit = min(width / 22.0, (height - TOP) / 23.0)
+        go(it, HOME, ln(fit * 360.0 / 512.0) / ln(2.0), -TOP / 2, animated)
     }
 
-    fun pan(by: Offset) { view = view.pan(by.x.toDouble(), by.y.toDouble()) }
-
-    fun zoomBy(factor: Double, at: Offset? = null) {
-        view = if (at == null) view.zoomBy(factor) else view.zoomBy(factor, at.x.toDouble(), at.y.toDouble())
-    }
-
-    suspend fun flyTo(target: LatLng, zoom: Double) {
-        val from = view
-        Animatable(0f).animateTo(1f, tween(650)) {
-            val t = value.toDouble()
-            view = view.copy(
-                center = LatLng(
-                    from.center.lat + (target.lat - from.center.lat) * t,
-                    from.center.lng + (target.lng - from.center.lng) * t,
-                ),
-                zoom = from.zoom + (zoom - from.zoom) * t,
-            )
-        }
-    }
-
-    suspend fun home() = homeView().let { flyTo(it.center, it.zoom) }
-
-    companion object {
-        val HOME = LatLng(28.6, 1.7)
-        val Saver: Saver<MapCamera, Any> = listSaver(
-            save = { listOf(it.view.center.lat, it.view.center.lng, it.view.zoom) },
-            restore = { MapCamera(LatLng(it[0], it[1]), it[2]) },
+    private fun go(map: MapLibreMap, at: LatLng, zoom: Double, down: Double, animated: Boolean) {
+        // This map engine counts zoom levels one lower than the maths in core/Geo.kt.
+        val center = below(at, zoom + 1, down)
+        val update = CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(center.forMap()).zoom(zoom).build(),
         )
+        if (animated) map.animateCamera(update, 700) else map.moveCamera(update)
+    }
+
+    val center: LatLng
+        get() = map?.cameraPosition?.target?.let { c ->
+            below(LatLng(c.latitude, c.longitude), map!!.cameraPosition.zoom + 1, TOP / 2)
+        } ?: HOME
+
+    private companion object {
+        val HOME = LatLng(28.3, 1.7)
+        const val TOP = 190.0
     }
 }
 
-@Composable
-fun rememberMapCamera() = rememberSaveable(saver = MapCamera.Saver) { MapCamera() }
-
-/** Turns OpenStreetMap's light pictures into a dark map while keeping water blue. */
-private val darken = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.52f, -1.21f, -0.13f, 0f, 220f,
-            -0.35f, -0.35f, -0.13f, 0f, 227f,
-            -0.35f, -1.21f, 0.73f, 0f, 242f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
+private fun LatLng.forMap() = org.maplibre.android.geometry.LatLng(lat, lng)
+private fun LatLng.point() = Point.fromLngLat(lng, lat)
+private fun Color.hex() = "#%06X".format(0xFFFFFF and toArgb())
 
 @Composable
 fun FireMap(
     camera: MapCamera,
-    tiles: TileStore,
-    border: Outline?,
-    fires: List<PlacedSpot>,
-    usual: List<PlacedSpot>,
-    selected: PlacedSpot?,
-    me: LatLng?,
-    now: Long,
+    state: RadarState,
+    selected: Pick?,
     description: String,
-    onSelect: (PlacedSpot?) -> Unit,
+    onSelect: (Pick?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
-    val unit = (density.density * 0.72f).coerceAtLeast(1f).toDouble()
-    val shownFires by rememberUpdatedState(fires)
-    val shownUsual by rememberUpdatedState(usual)
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val shown by rememberUpdatedState(state)
     val select by rememberUpdatedState(onSelect)
-    val path = remember { Path() }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
 
-    Canvas(
+    val view = remember {
+        MapLibre.getInstance(context)
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .logoEnabled(false).attributionEnabled(false).compassEnabled(false)
+            .rotateGesturesEnabled(false).tiltGesturesEnabled(false)
+            .minZoomPreference(2.5).maxZoomPreference(17.0)
+            .foregroundLoadColor(Ink.night.toArgb())
+        MapView(context, options).apply {
+            onCreate(null)
+            getMapAsync { ready ->
+                ready.setLatLngBoundsForCameraTarget(LatLngBounds.from(41.0, 16.0, 13.0, -13.0))
+                ready.addOnMapClickListener { at -> select(find(ready, at, shown, 24 * density)); true }
+                camera.map = ready
+                map = ready
+            }
+        }
+    }
+    DisposableEffect(lifecycle, view) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> view.onStart()
+                Lifecycle.Event.ON_RESUME -> view.onResume()
+                Lifecycle.Event.ON_PAUSE -> view.onPause()
+                Lifecycle.Event.ON_STOP -> view.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStop()
+            camera.map = null
+            view.onDestroy()
+        }
+    }
+
+    AndroidView(
+        { view },
         modifier
             .semantics { contentDescription = description }
-            .onSizeChanged { camera.resize(it.width, it.height, unit, 200.0 * density.density) }
-            .pointerInput(Unit) {
-                detectTransformGestures { at, pan, zoom, _ ->
-                    camera.pan(pan)
-                    if (zoom != 1f) camera.zoomBy(zoom.toDouble(), at)
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onDoubleTap = { camera.zoomBy(2.0, it) },
-                    onTap = { tap ->
-                        val reach = 26.dp.toPx()
-                        fun closest(list: List<PlacedSpot>) = list
-                            .map { it to (screen(camera.view, it.spot.at) - tap).getDistance() }
-                            .filter { it.second <= reach }
-                            .minByOrNull { it.second }?.first
-                        select(closest(shownFires) ?: closest(shownUsual))
-                    },
-                )
-            },
-    ) {
-        drawRect(Ink.night)
-        if (camera.view.zoom < 0) return@Canvas
-        tiles.version // draw again when a tile arrives
-        drawTiles(camera.view, tiles)
-        border?.let { drawBorder(camera.view, it, path) }
-        usual.forEach { drawUsual(camera.view, it) }
-        fires.asReversed().forEach { drawFire(camera.view, it, now) }
-        selected?.let {
-            drawCircle(Ink.text, 17.dp.toPx(), screen(camera.view, it.spot.at), style = Stroke(2.5.dp.toPx()))
-        }
-        me?.let {
-            val p = screen(camera.view, it)
-            drawCircle(Ink.blue.copy(alpha = .25f), 18.dp.toPx(), p)
-            drawCircle(Ink.text, 8.dp.toPx(), p)
-            drawCircle(Ink.blue, 6.dp.toPx(), p)
+            .onSizeChanged { camera.resize(it.width / density.toDouble(), it.height / density.toDouble()) },
+    )
+
+    LaunchedEffect(map, state.look, state.language) {
+        style = null
+        map?.setStyle(Style.Builder().fromJson(styleJson(context, state.look, state.language))) { ready ->
+            if (state.look == MapLook.SPACE) addSpacePhoto(ready)
+            addIcons(ready, density)
+            addLayers(ready)
+            style = ready
         }
     }
+    LaunchedEffect(style, state.ground) { style?.set("border", listOfNotNull(state.ground?.let { border(it.border.points) })) }
+    LaunchedEffect(style, state.fires, state.usual, state.now, state.layers) {
+        style?.set("fires", if (Layer.FIRES in state.layers) state.fires.mapIndexed { i, f -> fire(f, i, state.now) } else emptyList())
+        style?.set("usual", if (Layer.HEAT in state.layers) state.usual.mapIndexed { i, f -> feature(f.spot.at, i) } else emptyList())
+    }
+    LaunchedEffect(style, state.quakes, state.layers) {
+        style?.set("quakes", if (Layer.QUAKES in state.layers) state.quakes.orEmpty().mapIndexed(::quake) else emptyList())
+    }
+    LaunchedEffect(style, state.weather, state.layers) {
+        style?.set("weather", if (Layer.WEATHER in state.layers) state.weather.orEmpty().mapIndexed(::sky) else emptyList())
+    }
+    LaunchedEffect(style, state.reports, state.layers) {
+        style?.set(
+            "reports",
+            if (Layer.REPORTS in state.layers) {
+                state.reports.mapIndexed { i, r -> feature(r.at, i) { addProperty("icon", "report-${r.kind.name}") } }
+            } else emptyList(),
+        )
+    }
+    LaunchedEffect(style, selected) { style?.set("selected", listOfNotNull(selected?.let { feature(it.at, 0) })) }
+    LaunchedEffect(style, state.me) { style?.set("me", listOfNotNull(state.me?.let { feature(it, 0) })) }
 }
 
-private fun screen(view: MapView, p: LatLng): Offset =
-    view.toScreen(p).let { Offset(it.x.toFloat(), it.y.toFloat()) }
-
-private fun DrawScope.drawTiles(view: MapView, tiles: TileStore) {
-    val z = floor(view.zoom).toInt().coerceIn(2, tiles.maxZoom)
-    val count = 1 shl z
-    val side = 256.0 * 2.0.pow(view.zoom - z) * view.unit
-    val origin = view.toScreen(LatLng(85.0511287798, -180.0))
-    val left = floor(-origin.x / side).toInt()
-    val right = floor((size.width - origin.x) / side).toInt()
-    val top = floor(-origin.y / side).toInt().coerceAtLeast(0)
-    val bottom = floor((size.height - origin.y) / side).toInt().coerceAtMost(count - 1)
-    val filter = if (tiles.isCarto) null else darken
-    for (x in left..right) for (y in top..bottom) {
-        val column = x.mod(count)
-        val x0 = (origin.x + x * side).roundToInt()
-        val y0 = (origin.y + y * side).roundToInt()
-        val x1 = (origin.x + (x + 1) * side).roundToInt()
-        val y1 = (origin.y + (y + 1) * side).roundToInt()
-        val place = IntOffset(x0, y0)
-        val area = IntSize(x1 - x0, y1 - y0)
-        val tile = tiles.get(z, column, y)
-        if (tile != null) {
-            drawImage(tile, dstOffset = place, dstSize = area, colorFilter = filter, filterQuality = FilterQuality.Low)
-            continue
-        }
-        // While it loads, enlarge the piece of a wider tile that we already have.
-        for (up in 1..4) {
-            if (z - up < 0) break
-            val wide = tiles.peek(z - up, column shr up, y shr up) ?: continue
-            val part = wide.width shr up
-            if (part == 0) break
-            val mask = (1 shl up) - 1
-            drawImage(
-                wide,
-                srcOffset = IntOffset((column and mask) * part, (y and mask) * part),
-                srcSize = IntSize(part, part),
-                dstOffset = place,
-                dstSize = area,
-                colorFilter = filter,
-                filterQuality = FilterQuality.Low,
-            )
-            break
+/** The nearest thing to the finger, fires first. A group of fires zooms in instead. */
+private fun find(map: MapLibreMap, at: org.maplibre.android.geometry.LatLng, state: RadarState, reach: Float): Pick? {
+    val p = map.projection.toScreenLocation(at)
+    val box = RectF(p.x - reach, p.y - reach, p.x + reach, p.y + reach)
+    for (layer in listOf("fires", "reports", "quakes", "weather", "usual")) {
+        val ids = if (layer == "weather") arrayOf("weather", "weather-warning") else arrayOf(layer)
+        val i = map.queryRenderedFeatures(box, *ids).minByOrNull {
+            val g = it.geometry() as Point
+            val s = map.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(g.latitude(), g.longitude()))
+            hypot(s.x - p.x, s.y - p.y)
+        }?.getNumberProperty("i")?.toInt() ?: continue
+        return when (layer) {
+            "fires" -> state.fires.getOrNull(i)?.let(Pick::Heat)
+            "usual" -> state.usual.getOrNull(i)?.let(Pick::Heat)
+            "quakes" -> state.quakes?.getOrNull(i)?.let(Pick::Tremor)
+            "weather" -> state.weather?.getOrNull(i)?.let(Pick::Sky)
+            else -> state.reports.getOrNull(i)?.let(Pick::Mine)
         }
     }
-}
-
-private fun DrawScope.drawBorder(view: MapView, border: Outline, path: Path) {
-    path.rewind()
-    border.points.forEachIndexed { i, p ->
-        val s = screen(view, p)
-        if (i == 0) path.moveTo(s.x, s.y) else path.lineTo(s.x, s.y)
+    if (map.queryRenderedFeatures(box, "fire-groups").isNotEmpty()) {
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(at, map.cameraPosition.zoom + 2), 500)
     }
-    path.close()
-    drawPath(path, Ink.blue.copy(alpha = .75f), style = Stroke(1.5.dp.toPx(), join = StrokeJoin.Round))
+    return null
 }
 
-private fun DrawScope.drawUsual(view: MapView, spot: PlacedSpot) {
-    val p = screen(view, spot.spot.at)
-    val r = (if (view.zoom < 6.5) 2.5.dp else 5.dp).toPx()
-    drawCircle(Ink.night, r + 1.dp.toPx(), p)
-    drawCircle(Ink.usual, r, p)
+/** The map style lives in the app; only the language of the place names changes. */
+private fun styleJson(context: Context, look: MapLook, language: Language): String {
+    val file = if (look == MapLook.LIGHT) "map_light.json" else "map_dark.json"
+    val name = when (language) {
+        Language.ARABIC -> """["coalesce",["get","name:ar"],["get","name"]]"""
+        Language.FRENCH -> """["coalesce",["get","name:fr"],["get","name:latin"],["get","name"]]"""
+        Language.ENGLISH -> """["coalesce",["get","name:en"],["get","name:latin"],["get","name"]]"""
+    }
+    return context.assets.open(file).bufferedReader().use { it.readText() }.replace("\"@name\"", name)
 }
+
+/** The day whose photo is complete. Today's is still being taken. */
+fun spacePhotoDay(now: Long = System.currentTimeMillis()): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(now - FireFeed.DAY))
+
+private fun addSpacePhoto(style: Style) {
+    val tiles = TileSet(
+        "2.1.0",
+        "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/" +
+            "${spacePhotoDay()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg",
+    ).apply { maxZoom = 9f }
+    style.addSource(RasterSource("space", tiles, 256))
+    style.addLayerBelow(RasterLayer("space", "space"), "boundary_state")
+}
+
+private fun addIcons(style: Style, density: Float) {
+    fun badge(emoji: String, edge: Color): Bitmap {
+        val size = (34 * density).roundToInt()
+        val c = size / 2f
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.color = edge.toArgb()
+            canvas.drawCircle(c, c, c, paint)
+            paint.color = Ink.panel.toArgb()
+            canvas.drawCircle(c, c, c - 2.5f * density, paint)
+            paint.textSize = 17 * density
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(emoji, c, c - (paint.ascent() + paint.descent()) / 2, paint)
+        }
+    }
+    Danger.entries.forEach {
+        style.addImage("watch-${it.name}", badge(it.icon, Ink.oldest))
+        style.addImage("strong-${it.name}", badge(it.icon, Ink.fresh))
+    }
+    ReportKind.entries.forEach { style.addImage("report-${it.name}", badge(it.icon, Ink.report)) }
+}
+
+private fun addLayers(style: Style) {
+    val bold = arrayOf("Noto Sans Bold")
+    val night = Ink.night.toArgb()
+    val text = Ink.text.toArgb()
+    style.addSource(
+        GeoJsonSource("fires", GeoJsonOptions().withCluster(true).withClusterMaxZoom(7).withClusterRadius(26)),
+    )
+    for (name in listOf("border", "usual", "quakes", "weather", "reports", "selected", "me")) style.addSource(GeoJsonSource(name))
+
+    style.addLayer(
+        LineLayer("border", "border").withProperties(
+            lineColor(Ink.blue.toArgb()), lineWidth(1.6f), lineJoin("round"),
+            // The outline is a simple one, so it steps aside when the map shows the exact border.
+            lineOpacity(interpolate(linear(), zoom(), stop(6, .85f), stop(8, 0f))),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("usual", "usual").withProperties(
+            circleColor(Ink.usual.toArgb()), circleStrokeColor(night), circleStrokeWidth(1f),
+            circleRadius(interpolate(linear(), zoom(), stop(4, 2.2f), stop(8, 6f))),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("weather", "weather").withFilter(not(has("icon"))).withProperties(
+            textField(get("t")), textFont(bold), textSize(13f), textColor(text), textHaloColor(night), textHaloWidth(1.6f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("weather-warning", "weather").withFilter(has("icon")).withProperties(
+            iconImage(get("icon")), iconSize(.85f), iconAllowOverlap(true),
+            textField(get("t")), textFont(bold), textSize(12f), textColor(text), textHaloColor(night), textHaloWidth(1.6f),
+            textOffset(arrayOf(0f, 1.9f)), textOptional(true),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("quakes", "quakes").withProperties(
+            circleRadius(get("r")), circleColor(Ink.quake.toArgb()), circleOpacity(.22f),
+            circleStrokeColor(Ink.quake.toArgb()), circleStrokeWidth(2f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("quake-text", "quakes").withProperties(
+            textField(get("t")), textFont(bold), textSize(11f), textColor(text), textHaloColor(night), textHaloWidth(1.4f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("fire-glow", "fires").withFilter(not(has("point_count"))).withProperties(
+            circleRadius(get("glow")), circleColor(toColor(get("c"))), circleOpacity(.28f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("fires", "fires").withFilter(not(has("point_count"))).withProperties(
+            circleRadius(get("r")), circleColor(toColor(get("c"))), circleStrokeColor(night), circleStrokeWidth(1.5f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("fire-groups", "fires").withFilter(has("point_count")).withProperties(
+            circleRadius(15f), circleColor(Ink.fresh.toArgb()), circleStrokeColor(text), circleStrokeWidth(2f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("fire-count", "fires").withFilter(has("point_count")).withProperties(
+            textField("{point_count_abbreviated}"), textFont(bold), textSize(14f), textColor(text), textAllowOverlap(true),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("reports", "reports").withProperties(iconImage(get("icon")), iconAllowOverlap(true)),
+    )
+    style.addLayer(
+        CircleLayer("selected", "selected").withProperties(
+            circleRadius(19f), circleOpacity(0f), circleStrokeColor(text), circleStrokeWidth(2.5f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("me-glow", "me").withProperties(circleRadius(18f), circleColor(Ink.blue.toArgb()), circleOpacity(.25f)),
+    )
+    style.addLayer(
+        CircleLayer("me", "me").withProperties(
+            circleRadius(6.5f), circleColor(Ink.blue.toArgb()), circleStrokeColor(text), circleStrokeWidth(2.5f),
+        ),
+    )
+}
+
+private fun Style.set(source: String, features: List<Feature>) {
+    if (isFullyLoaded) getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromFeatures(features))
+}
+
+private fun border(points: List<LatLng>) =
+    Feature.fromGeometry(LineString.fromLngLats((points + points.first()).map { it.point() }))
+
+private fun feature(at: LatLng, index: Int, more: JsonObject.() -> Unit = {}): Feature =
+    Feature.fromGeometry(at.point(), JsonObject().apply { addProperty("i", index); more() })
 
 internal fun ageColor(spot: PlacedSpot, now: Long) = when ((now - spot.spot.lastSeen) / 3_600_000) {
     in Long.MIN_VALUE..5 -> Ink.fresh
@@ -248,12 +404,21 @@ internal fun ageColor(spot: PlacedSpot, now: Long) = when ((now - spot.spot.last
     else -> Ink.oldest
 }
 
-private fun DrawScope.drawFire(view: MapView, spot: PlacedSpot, now: Long) {
-    check(spot.spot.kind == SpotKind.POSSIBLE_FIRE)
-    val p = screen(view, spot.spot.at)
-    val color = ageColor(spot, now)
-    val r = (7 + min(7.0, sqrt(spot.spot.maxPower) * .7)).dp.toPx()
-    drawCircle(color.copy(alpha = .28f), r * 1.8f, p)
-    drawCircle(Ink.night, r + 1.5.dp.toPx(), p)
-    drawCircle(color, r, p)
+private fun fire(f: PlacedSpot, index: Int, now: Long) = feature(f.spot.at, index) {
+    val r = 7 + min(7.0, sqrt(f.spot.maxPower) * .7)
+    addProperty("r", r)
+    addProperty("glow", r * 1.8)
+    addProperty("c", ageColor(f, now).hex())
+}
+
+private fun quake(index: Int, q: PlacedQuake) = feature(q.quake.at, index) {
+    addProperty("r", (5 + q.quake.magnitude * 2.6).coerceIn(7.0, 24.0))
+    addProperty("t", "%.1f".format(Locale.ROOT, q.quake.magnitude))
+}
+
+private fun sky(index: Int, w: WilayaWeather) = feature(w.wilaya.at, index) {
+    addProperty("t", "${w.temperature.roundToInt()}°")
+    (w.warnings.firstOrNull { it.strong } ?: w.warnings.firstOrNull())?.let {
+        addProperty("icon", (if (it.strong) "strong-" else "watch-") + it.danger.name)
+    }
 }
