@@ -28,6 +28,9 @@ data class FireData(
     val satellites: List<SatelliteStatus>,
 )
 
+/** NASA answered, but not to this key. */
+class KeyRefused : IOException("NASA refused the key")
+
 /**
  * NASA FIRMS, the source of the satellite detections. With a free MAP_KEY it asks only for Algeria
  * (a few kilobytes). Without one it reads the public files, which cover half of Africa (about 10 MB).
@@ -60,6 +63,7 @@ class FireFeed(private val context: Context, private val settings: Settings) {
         val results = coroutineScope {
             sources.map { source -> async { runCatching { read(source, keep) } } }.awaitAll()
         }
+        results.firstNotNullOfOrNull { it.exceptionOrNull() as? KeyRefused }?.let { throw it }
         if (results.all { it.isFailure }) {
             throw IOException("No satellite file could be read", results.first().exceptionOrNull())
         }
@@ -83,10 +87,15 @@ class FireFeed(private val context: Context, private val settings: Settings) {
         }
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         client.newCall(request).execute().use { response ->
+            if (isLight && response.code in listOf(400, 401, 403)) throw KeyRefused()
             if (!response.isSuccessful) throw IOException("${source.name}: HTTP ${response.code}")
             val body = response.body ?: throw IOException("${source.name}: empty answer")
-            // A wrong key gets an error text, which Fires.parse refuses.
-            return Fires.parse(body.charStream().buffered(), keep)
+            return try {
+                Fires.parse(body.charStream().buffered(), keep)
+            } catch (e: IllegalArgumentException) {
+                // A wrong key gets a line of text in place of the table.
+                throw if (isLight) KeyRefused() else IOException("${source.name}: not a FIRMS file", e)
+            }
         }
     }
 

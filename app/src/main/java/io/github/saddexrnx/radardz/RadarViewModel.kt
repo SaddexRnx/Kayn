@@ -17,6 +17,7 @@ import io.github.saddexrnx.radardz.data.Dated
 import io.github.saddexrnx.radardz.data.FireData
 import io.github.saddexrnx.radardz.data.FireFeed
 import io.github.saddexrnx.radardz.data.Ground
+import io.github.saddexrnx.radardz.data.KeyRefused
 import io.github.saddexrnx.radardz.data.Layer
 import io.github.saddexrnx.radardz.data.LiveFeed
 import io.github.saddexrnx.radardz.data.Locator
@@ -53,6 +54,7 @@ data class RadarState(
     val loading: Boolean = false,
     /** The last try failed; what's on screen, if anything, is older. */
     val failed: Boolean = false,
+    val keyRefused: Boolean = false,
     /** Waiting for the user, because an update would use a lot of mobile data. */
     val waitingForTap: Boolean = false,
     /** Null means not loaded yet, which is not the same as "none". */
@@ -156,8 +158,8 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
                 show(feed.load(ground.border::contains), ground)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                _state.update { it.copy(failed = true) }
+            } catch (e: Exception) {
+                _state.update { it.copy(failed = true, keyRefused = e is KeyRefused) }
             }
             _state.update { it.copy(loading = false, now = System.currentTimeMillis()) }
         }
@@ -177,7 +179,7 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun show(data: FireData, ground: Ground) {
         val spots = withContext(Dispatchers.Default) { ground.place(data.detections) }
         _state.update {
-            it.copy(spots = spots, checkedAt = data.checkedAt, satellites = data.satellites, failed = false)
+            it.copy(spots = spots, checkedAt = data.checkedAt, satellites = data.satellites, failed = false, keyRefused = false)
         }
     }
 

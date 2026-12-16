@@ -111,7 +111,7 @@ fun LatestSheet(state: RadarState, s: Strings, onSelect: (Pick) -> Unit) {
                 Header(
                     "${s.t("Fires", "Feux", "الحرائق")}, ${s.lastHours(state.hours).lowercase(s.language.locale)}",
                     when {
-                        state.checkedAt == null -> if (state.failed) s.noNetwork else s.neverLoaded
+                        state.checkedAt == null -> if (state.failed) problem(state, s) else s.neverLoaded
                         state.nothingPassed -> s.noPass(state.hours)
                         fires.isEmpty() -> "${s.noFires}. ${s.noFiresNote}"
                         else -> s.unconfirmed
@@ -209,7 +209,7 @@ fun NearMeSheet(state: RadarState, s: Strings, onLocate: () -> Unit, onDenied: (
                         fires.isEmpty() -> s.nothingNear
                         else -> s.within50(fires.size)
                     },
-                    if (state.checkedAt == null) s.noNetwork.takeIf { state.failed }
+                    if (state.checkedAt == null) problem(state, s).takeIf { state.failed }
                     else "${s.lastHours(24)}. $age. ${if (fires.isEmpty()) s.noFiresNote else s.unconfirmed}",
                 )
                 LazyColumn(Modifier.heightIn(max = 460.dp)) {
