@@ -183,6 +183,8 @@ sealed interface Alert {
     }
     data class Tremor(val quake: PlacedQuake) : Alert { override val key = "quake:${quake.quake.id}" }
     data class People(val report: Report) : Alert { override val key = "report:${report.id}" }
+    /** A cold evening: people light heaters, and some of them kill with carbon monoxide. */
+    data class Cold(val weather: WilayaWeather, val min: Double, val spell: Long) : Alert { override val key = "cold:$spell" }
     data class Sky(val weather: WilayaWeather, val warning: Warning, val date: String, val tomorrow: Boolean) : Alert {
         override val key = "sky:${weather.wilaya.code}:${warning.danger}:$date"
     }
@@ -192,6 +194,18 @@ object Alerts {
     private const val DAY = 86_400_000L
     const val FIRE_KM = 50.0
     const val QUAKE_KM = 150.0
+
+    const val COLD = 5.0
+
+    /** Evenings from November to March, at most once in five days, so that people still read it. */
+    private fun cold(w: WilayaWeather, now: Long): Alert.Cold? {
+        val algiers = java.util.Calendar.getInstance(TimeZone.getTimeZone("Africa/Algiers")).apply { timeInMillis = now }
+        val month = algiers.get(java.util.Calendar.MONTH) + 1
+        if (month in 4..10 || algiers.get(java.util.Calendar.HOUR_OF_DAY) !in 17..22) return null
+        // The coldest hours of the coming night belong to tomorrow's date.
+        val min = (w.tomorrow ?: w.today).min
+        return if (min <= COLD) Alert.Cold(w, min, now / DAY / 5) else null
+    }
 
     /** What is worth a notification for someone who lives in [home]. */
     fun pick(
@@ -208,6 +222,7 @@ object Alerts {
             .forEach { add(Alert.Tremor(it)) }
         weather.filter { it.wilaya.code == home.code }
             .forEach { w ->
+                cold(w, now)?.let(::add)
                 w.warnings.forEach { add(Alert.Sky(w, it, w.today.date, tomorrow = false)) }
                 w.tomorrow?.let { d -> d.warnings.filter { it.strong }.forEach { add(Alert.Sky(w, it, d.date, tomorrow = true)) } }
             }

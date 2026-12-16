@@ -221,4 +221,15 @@ class CoreTest {
         UsefulKind.entries.flatMap(places::of).forEach { assertTrue("${it.at}", it.at.lat in 18.5..37.6 && it.at.lng in -9.0..12.5) }
         assertTrue("Algiers has a pharmacy close by", places.nearest(UsefulKind.PHARMACY, LatLng(36.765, 3.055), 1).single().second < 2)
     }
+
+    @Test fun `cold winter evenings warn about heaters, not every hour`() {
+        fun at(time: String) = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Algiers") }.parse(time)!!.time
+        fun cold(time: String, min: Double) =
+            Alerts.pick(w16, emptyList(), emptyList(), listOf(sky(day(), day().copy(min = min))), at(time)).filterIsInstance<Alert.Cold>()
+        assertEquals(1, cold("2026-12-17 19:00", 2.0).size)
+        assertEquals("not in the morning", 0, cold("2026-12-17 09:00", 2.0).size)
+        assertEquals("not when mild", 0, cold("2026-12-17 19:00", 9.0).size)
+        assertEquals("not in summer", 0, cold("2026-07-17 19:00", 2.0).size)
+        assertEquals("one warning for a cold spell", cold("2026-12-17 19:00", 2.0)[0].key, cold("2026-12-17 22:00", 1.0)[0].key)
+    }
 }
