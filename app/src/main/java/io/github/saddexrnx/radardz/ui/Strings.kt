@@ -137,27 +137,27 @@ class Strings(
         t("No connection · data from ${short(age)} ago", "Hors connexion · données d'il y a ${short(age)}", "لا يوجد اتصال · بيانات قبل ${short(age)}")
 
     fun confirmed(yes: Int): String = when {
-        yes <= 0 -> t("One person says so. Not confirmed yet.", "Une seule personne le dit. Pas encore confirmé.", "بلّغ عنه شخص واحد ولم يُؤكد بعد.")
-        yes == 1 -> t("Confirmed by 1 other person", "Confirmé par 1 autre personne", "أكده شخص آخر")
-        else -> t("Confirmed by $yes people", "Confirmé par $yes personnes", "أكده $yes أشخاص")
+        yes <= 0 -> t("One person says so. Not confirmed yet.", "Signalé par une seule personne, pas encore confirmé.", "بلّغ عنه شخص واحد ولم يؤكّده أحد بعد.")
+        yes == 1 -> t("Confirmed by 1 other person", "Confirmé par 1 autre personne", "أكّده شخص آخر")
+        else -> t("Confirmed by $yes people", "Confirmé par $yes personnes", "أكّده " + arabicCount(yes, "شخص", "شخصان", "أشخاص", "شخصًا"))
     }
 
     /** What to press when it's over, said the way people say it. */
     fun over(k: ReportKind): String = when (k) {
-        ReportKind.WATER -> t("Water is back", "L'eau est revenue", "رجع الماء")
-        ReportKind.ELECTRICITY -> t("Power is back", "Le courant est revenu", "رجعت الكهرباء")
-        ReportKind.ROAD -> t("Road is open", "Route ouverte", "الطريق مفتوح")
-        ReportKind.FIRE -> t("It's out", "Feu éteint", "انطفأ")
-        ReportKind.FUEL, ReportKind.PRODUCT -> t("Available again", "De nouveau disponible", "متوفر الآن")
-        else -> t("It's over", "C'est fini", "انتهى")
+        ReportKind.WATER -> t("Water is back", "L'eau est revenue", "عاد الماء")
+        ReportKind.ELECTRICITY -> t("Power is back", "Le courant est revenu", "عادت الكهرباء")
+        ReportKind.ROAD -> t("Road is open", "Route rouverte", "انفتح الطريق")
+        ReportKind.FIRE -> t("It's out", "Feu éteint", "انطفأ الحريق")
+        ReportKind.FUEL, ReportKind.PRODUCT -> t("Available again", "De nouveau disponible", "متوفر من جديد")
+        else -> t("It's over", "C'est terminé", "انتهى الأمر")
     }
 
     fun refusal(r: Refusal): String = when (r) {
-        Refusal.SLOW -> t("That's a lot in one hour. Try again later.", "Cela fait beaucoup en une heure. Réessayez plus tard.", "هذا كثير في ساعة واحدة. حاول لاحقًا.")
-        Refusal.CONTACT -> t("Please leave out phone numbers and links.", "Merci de retirer les numéros et les liens.", "يرجى حذف أرقام الهاتف والروابط.")
+        Refusal.SLOW -> t("That's a lot in one hour. Try again later.", "Vous avez envoyé beaucoup de messages en une heure. Réessayez plus tard.", "أرسلت الكثير خلال ساعة. حاول لاحقًا.")
+        Refusal.CONTACT -> t("Please leave out phone numbers and links.", "Retirez les numéros de téléphone et les liens du texte.", "احذف أرقام الهاتف والروابط من النص من فضلك.")
         Refusal.PLACE -> t("This place is outside Algeria.", "Ce lieu est hors d'Algérie.", "هذا المكان خارج الجزائر.")
-        Refusal.GONE -> t("This report is already closed.", "Ce signalement est déjà clos.", "أُغلق هذا البلاغ من قبل.")
-        Refusal.DOWN -> t("No connection. Nothing was sent, try again.", "Pas de connexion. Rien n'a été envoyé, réessayez.", "لا يوجد اتصال. لم يُرسل شيء، حاول مجددًا.")
+        Refusal.GONE -> t("This report is already closed.", "Ce signalement est déjà terminé.", "انتهى هذا البلاغ من قبل.")
+        Refusal.DOWN -> t("No connection. Nothing was sent, try again.", "Pas de connexion. Rien n'a été envoyé, réessayez.", "لا يوجد اتصال. لم يُرسل شيء، أعد المحاولة.")
     }
 
     /** Short names that fit under a sign. */
@@ -181,22 +181,22 @@ class Strings(
         Danger.STORM -> t("Thunderstorm", "Orage", "عاصفة رعدية")
         Danger.SNOW -> t("Snow", "Neige", "ثلوج")
         Danger.DUST -> t("Sand and dust", "Vent de sable", "زوابع رملية")
-        Danger.FIRE_WEATHER -> t("Fire weather: hot, dry, windy", "Temps à feu : chaud, sec, venteux", "طقس مساعد على الحرائق: حار وجاف وعاصف")
+        Danger.FIRE_WEATHER -> t("Fire weather: hot, dry, windy", "Risque d'incendie : temps chaud, sec et venteux", "طقس يساعد على اندلاع الحرائق: حر وجفاف ورياح")
     }
 
     fun report(k: ReportKind): String = when (k) {
-        ReportKind.FIRE -> t("Fire", "Feu", "حريق")
+        ReportKind.FIRE -> t("Fire", "Incendie", "حريق")
         ReportKind.FLOOD -> t("Flood", "Inondation", "فيضان")
         ReportKind.WEATHER -> t("Bad weather", "Intempéries", "طقس سيئ")
         ReportKind.ROAD -> t("Road closed", "Route coupée", "طريق مقطوع")
         ReportKind.ACCIDENT -> t("Accident", "Accident", "حادث مرور")
         ReportKind.WATER -> t("Water cut", "Coupure d'eau", "انقطاع الماء")
         ReportKind.ELECTRICITY -> t("Power cut", "Coupure de courant", "انقطاع الكهرباء")
-        ReportKind.FUEL -> t("Fuel shortage", "Pénurie de carburant", "نقص الوقود")
-        ReportKind.PRODUCT -> t("Product shortage", "Pénurie de produits", "ندرة السلع")
+        ReportKind.FUEL -> t("Fuel shortage", "Pénurie de carburant", "ندرة الوقود")
+        ReportKind.PRODUCT -> t("Product shortage", "Pénurie de produits", "نقص في السلع")
         ReportKind.PRICE -> t("Price surge", "Hausse des prix", "ارتفاع الأسعار")
         ReportKind.INFRASTRUCTURE -> t("Damaged road or building", "Route ou bâtiment abîmé", "طريق أو مبنى متضرر")
-        ReportKind.OTHER -> t("Other", "Autre", "أخرى")
+        ReportKind.OTHER -> t("Other", "Autre", "شيء آخر")
     }
 
     fun wilaya(w: Wilaya): String = if (language == Language.ARABIC) w.nameAr else w.nameFr
@@ -280,7 +280,7 @@ class Strings(
             outsideAlgeria = "You're outside Algeria. This app only covers Algeria.",
             within50 = { if (it == 1) "1 possible fire within 50 km" else "$it possible fires within 50 km" },
             nothingNear = "No possible fires seen within 50 km",
-            emergencyNote = "In danger? Get away from the fire first, then call. Say where you are and what you see.",
+            emergencyNote = "In danger? Get to a safe place first, then call. Say where you are and what you see.",
             civilProtection = "Civil Protection",
             civilProtectionFor = "Fire, injuries, rescue",
             police = "Police",
@@ -324,9 +324,9 @@ class Strings(
             neverLoaded = "Pas encore de données satellite",
             lastHours = { "$it dernières h" },
             possibleFires = { if (it == 1) "1 feu possible" else "$it feux possibles" },
-            noPass = { "Pas de données satellite sur les $it dernières h" },
+            noPass = { "Aucune donnée satellite depuis $it h" },
             noFires = "Aucun feu possible détecté",
-            noFiresNote = "Les satellites peuvent manquer les petits feux et les feux sous les nuages ou la fumée.",
+            noFiresNote = "Un petit feu, ou un feu caché par les nuages ou la fumée, peut échapper aux satellites.",
             satelliteDataUntil = { "Données satellite jusqu'à $it" },
             possibleFire = "Feu possible",
             usualHeat = "Source de chaleur habituelle",
@@ -347,7 +347,7 @@ class Strings(
             close = "Fermer",
             allowLocation = "Autorisez la localisation pour voir les feux possibles autour de vous. Votre position reste sur votre téléphone.",
             allowLocationButton = "Utiliser ma position",
-            locationDenied = "La localisation est bloquée pour cette application. Vous pouvez l'autoriser dans les réglages.",
+            locationDenied = "Kayen n'a pas accès à votre position. Autorisez-la dans les réglages du téléphone.",
             openSettings = "Ouvrir les réglages",
             locating = "Recherche de votre position",
             locationNotFound = "Position introuvable. Vérifiez que la localisation est activée.",
@@ -355,7 +355,7 @@ class Strings(
             outsideAlgeria = "Vous êtes hors d'Algérie. L'application ne couvre que l'Algérie.",
             within50 = { if (it == 1) "1 feu possible à moins de 50 km" else "$it feux possibles à moins de 50 km" },
             nothingNear = "Aucun feu possible détecté à moins de 50 km",
-            emergencyNote = "En danger ? Éloignez-vous d'abord du feu, puis appelez. Dites où vous êtes et ce que vous voyez.",
+            emergencyNote = "En danger ? Mettez-vous d'abord à l'abri, puis appelez. Dites où vous êtes et ce que vous voyez.",
             civilProtection = "Protection civile",
             civilProtectionFor = "Incendie, blessés, secours",
             police = "Police",
@@ -399,9 +399,9 @@ class Strings(
             neverLoaded = "لا توجد بيانات أقمار صناعية بعد",
             lastHours = { "آخر $it سا" },
             possibleFires = { arabicCount(it, "حريق محتمل واحد", "حريقان محتملان", "حرائق محتملة", "حريقًا محتملًا") },
-            noPass = { "لا بيانات أقمار صناعية لآخر $it سا" },
-            noFires = "لم تُرصد حرائق محتملة",
-            noFiresNote = "قد لا ترى الأقمار الصناعية الحرائق الصغيرة أو التي تحت السحب والدخان.",
+            noPass = { "لا بيانات من الأقمار الصناعية منذ $it سا" },
+            noFires = "لم يُرصد أي حريق محتمل",
+            noFiresNote = "قد لا ترصد الأقمار الصناعية الحرائق الصغيرة أو التي يحجبها السحاب أو الدخان.",
             satelliteDataUntil = { "بيانات الأقمار الصناعية حتى $it" },
             possibleFire = "حريق محتمل",
             usualHeat = "مصدر حرارة معتاد",
@@ -415,22 +415,22 @@ class Strings(
             normal = "عادية",
             high = "عالية",
             detections = { arabicCount(it, "رصد واحد", "رصدان", "عمليات رصد", "عملية رصد") },
-            unconfirmed = "رُصد من الفضاء ولم يُتحقّق منه ميدانيًا.",
+            unconfirmed = "رُصد من الفضاء ولم يتحقق منه أحد في الميدان.",
             openInMaps = "فتح في الخرائط",
             share = "مشاركة",
             shareText = { place, time -> "حريق محتمل $place، رصده قمر صناعي $time. غير مؤكد ميدانيًا. الحماية المدنية: 1021" },
             close = "إغلاق",
             allowLocation = "اسمح بتحديد موقعك لرؤية الحرائق المحتملة حولك. يبقى موقعك في هاتفك فقط.",
             allowLocationButton = "استخدام موقعي",
-            locationDenied = "تحديد الموقع محظور لهذا التطبيق. يمكنك السماح به من إعدادات الهاتف.",
+            locationDenied = "لا يمكن لتطبيق كاين معرفة موقعك. اسمح بذلك من إعدادات الهاتف.",
             openSettings = "فتح الإعدادات",
             locating = "جارٍ تحديد موقعك",
             locationNotFound = "تعذّر تحديد موقعك. تأكّد من تشغيل خدمة الموقع.",
             tryAgain = "إعادة المحاولة",
             outsideAlgeria = "أنت خارج الجزائر. يغطي هذا التطبيق الجزائر فقط.",
-            within50 = { arabicCount(it, "حريق محتمل واحد", "حريقان محتملان", "حرائق محتملة", "حريقًا محتملًا") + " ضمن 50 كم" },
-            nothingNear = "لم تُرصد حرائق محتملة ضمن 50 كم",
-            emergencyNote = "في خطر؟ ابتعد عن النار أولًا ثم اتصل. قل أين أنت وماذا ترى.",
+            within50 = { arabicCount(it, "حريق محتمل واحد", "حريقان محتملان", "حرائق محتملة", "حريقًا محتملًا") + " على بعد أقل من 50 كم" },
+            nothingNear = "لم يُرصد أي حريق محتمل على بعد أقل من 50 كم",
+            emergencyNote = "هل أنت في خطر؟ ابتعد إلى مكان آمن أولًا ثم اتصل. قل أين أنت وماذا ترى.",
             civilProtection = "الحماية المدنية",
             civilProtectionFor = "حريق، إصابات، إنقاذ",
             police = "الشرطة",

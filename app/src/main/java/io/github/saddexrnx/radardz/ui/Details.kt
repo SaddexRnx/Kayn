@@ -122,7 +122,7 @@ private fun ColumnScope.FireDetails(f: PlacedSpot, state: RadarState, s: Strings
     MainButton(s.t("Call 1021", "Appeler le 1021", "اتصل بـ 1021"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber) { context.dial("1021") }
     Gap(10.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QuietButton(s.t("I see it", "Je le vois", "أراه"), Sign.CHECK, Modifier.weight(1f)) { onSee(Seen(ReportKind.FIRE, spot.at)) }
+        QuietButton(s.t("I see it", "Je le vois", "أنا أراه"), Sign.CHECK, Modifier.weight(1f)) { onSee(Seen(ReportKind.FIRE, spot.at)) }
         QuietButton(s.share, Sign.SHARE, Modifier.weight(1f)) {
             context.shareText(s.shareText(s.place(f.near), clock(context, spot.lastSeen, s)) + "\n" + spot.at.link())
         }
@@ -130,9 +130,9 @@ private fun ColumnScope.FireDetails(f: PlacedSpot, state: RadarState, s: Strings
 }
 
 private fun size(mw: Double, s: Strings) = when {
-    mw < 10 -> s.t("heat, small", "chaleur, faible", "حرارة ضعيفة")
-    mw < 50 -> s.t("heat, medium", "chaleur, moyenne", "حرارة متوسطة")
-    else -> s.t("heat, strong", "chaleur, forte", "حرارة قوية")
+    mw < 10 -> s.t("heat, small", "chaleur faible", "حرارة ضعيفة")
+    mw < 50 -> s.t("heat, medium", "chaleur moyenne", "حرارة متوسطة")
+    else -> s.t("heat, strong", "chaleur forte", "حرارة قوية")
 }
 
 @Composable
@@ -201,8 +201,8 @@ internal fun Forecast(w: WilayaWeather, s: Strings) = Column(verticalArrangement
 }
 
 fun dustWord(dust: Double, s: Strings) = when {
-    dust < 100 -> s.t("dust, clear air", "poussière, air clair", "غبار، هواء صافٍ")
-    dust < 400 -> s.t("dust, hazy air", "poussière, air voilé", "غبار، هواء مغبر")
+    dust < 100 -> s.t("dust, clear air", "poussière, air clair", "غبار قليل، الهواء صافٍ")
+    dust < 400 -> s.t("dust, hazy air", "poussière, air voilé", "غبار في الهواء")
     else -> s.t("dust, stay inside if you can", "poussière, restez à l'intérieur", "غبار كثيف، ابقَ في الداخل إن أمكن")
 }
 
@@ -246,19 +246,19 @@ private fun ReportDetails(r: Report, state: RadarState, s: Strings, onClose: () 
             MainButton(s.over(r.kind), modifier = Modifier.weight(1.4f), color = Ink.green.on, content = Ink.panel, enabled = !state.sending && answer != "over") { onAnswer(r, "over") }
         }
         answer == "yes" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Note(s.t("You confirmed this. Tell people when it ends.", "Vous l'avez confirmé. Prévenez quand c'est fini.", "لقد أكدت هذا. أخبر الناس عندما ينتهي."))
+            Note(s.t("You confirmed this. Tell people when it ends.", "Vous avez confirmé. Prévenez les autres quand c'est terminé.", "أنت أكّدت هذا البلاغ. أخبر الناس حين تنتهي المشكلة."))
             MainButton(s.over(r.kind), modifier = Modifier.fillMaxWidth(), color = Ink.green.on, content = Ink.panel, enabled = !state.sending) { onAnswer(r, "over") }
         }
-        answer != null -> Note(s.t("Thank you, your answer counts.", "Merci, votre réponse compte.", "شكرًا، إجابتك محسوبة."))
+        answer != null -> Note(s.t("Thank you, your answer counts.", "Merci, c'est noté.", "شكرًا، وصلت إجابتك."))
         else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MainButton(s.t("Me too", "Moi aussi", "أنا أيضًا"), modifier = Modifier.weight(1f), color = tone.on, content = Ink.panel, enabled = !state.sending) { onAnswer(r, "yes") }
+            MainButton(s.t("Me too", "Je confirme", "أؤكد ذلك"), modifier = Modifier.weight(1f), color = tone.on, content = Ink.panel, enabled = !state.sending) { onAnswer(r, "yes") }
             QuietButton(s.over(r.kind), modifier = Modifier.weight(1.2f)) { onAnswer(r, "over") }
         }
     }
     state.refusal?.let { Note(s.refusal(it), Modifier.padding(top = 10.dp), Ink.ember.on) }
     Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
         QuietButton(s.share, Sign.SHARE, Modifier.weight(1f)) { context.shareText(reportText(r, place, s)) }
-        if (!mine && answer == null) QuietButton(s.t("This is wrong", "C'est faux", "هذا خاطئ"), modifier = Modifier.weight(1f)) { onAnswer(r, "wrong") }
+        if (!mine && answer == null) QuietButton(s.t("This is wrong", "Fausse info", "بلاغ خاطئ"), modifier = Modifier.weight(1f)) { onAnswer(r, "wrong") }
     }
 }
 
