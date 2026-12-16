@@ -107,15 +107,18 @@ fun RadarApp(model: RadarViewModel) {
         }
         camera.flyTo(pick.at, if (pick is Pick.Sky) 6.5 else 8.5, covered)
     }
+    // The panel steps aside once its new height is known, so this waits for the next frame.
+    LaunchedEffect(selected, placing) { if (selected != null || placing) sheet.bottomSheetState.partialExpand() }
+    LaunchedEffect(sheet.bottomSheetState.currentValue) { if (sheet.bottomSheetState.currentValue != SheetValue.Expanded) focus = null }
     LaunchedEffect(state.me) { state.me?.let { if (page == null && state.insideAlgeria == true) camera.flyTo(it, 8.0) } }
 
     CompositionLocalProvider(
         LocalLayoutDirection provides if (state.language.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
     ) {
         Box(Modifier.fillMaxSize().background(Ink.ground)) {
+            Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = BAR)) {
             BottomSheetScaffold(
                 scaffoldState = sheet,
-                modifier = Modifier.navigationBarsPadding().padding(bottom = BAR),
                 sheetPeekHeight = if (selected != null || placing) 0.dp else peek,
                 sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
                 sheetContainerColor = Ink.panel,
@@ -156,6 +159,7 @@ fun RadarApp(model: RadarViewModel) {
                     style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr, fontSize = 10.sp), color = Ink.soft,
                 )
                 }
+            }
             }
 
             if (placing) {
@@ -264,7 +268,14 @@ fun RadarApp(model: RadarViewModel) {
                 containerColor = Ink.panel,
                 contentColor = Ink.text,
                 dragHandle = { Grabber() },
-            ) { MapSheet(state, s, model::setLook, model::toggle) }
+            ) { MapSheet(
+                    state, s,
+                    { look ->
+                        model.setLook(look)
+                        if (look == MapLook.SPACE) camera.home() // the photo is made to be seen from far away
+                    },
+                    model::toggle,
+                ) }
         }
         BackHandler(page == null && selected == null && sheet.bottomSheetState.currentValue == SheetValue.Expanded) { focus = null; lower() }
         BackHandler(placing) { placing = false; page = Page.REPORT }

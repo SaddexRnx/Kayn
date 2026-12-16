@@ -20,24 +20,12 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 $A am start -W -n $P/.MainActivity | tee -a shots/notes.txt
 shot 01-start 60
 $A dumpsys gfxinfo $P reset >/dev/null
-tap "Fires"; shot 02-fires; tap "Fires"
-for i in 1 2 3; do $A input swipe 540 1700 540 500 250; sleep 1; done; shot 03-list; back
-tap "(Near|[0-9]+ km from) [^\"]*"; shot 04-fire 14; back
-tap "Quakes"; tap "Earthquake [^\"]*"; shot 05-quake 12; back
-tap "Weather"; tap "[^\"]*, sand and dust[^\"]*|[^\"]*, strong wind[^\"]*|[^\"]*, heavy rain[^\"]*"; shot 06-sky 12; back
-tap "My wilaya"; shot 07-pick; $A input text bejaia; sleep 2; tap "B[^\"]*a"; shot 08-wilaya 4
-$A input swipe 540 1700 540 500 250; shot 09-wilaya-end
-tap "Alerts"; $A input tap 900 420; shot 10-alerts 25
-tap "Emergency"; shot 11-emergency; $A input swipe 540 1700 540 500 250; sleep 1; tap "Heater gas"; shot 12-guide; back
-$A pm grant $P android.permission.ACCESS_FINE_LOCATION; $A pm grant $P android.permission.ACCESS_COARSE_LOCATION
-$A input swipe 540 600 540 1800 250; sleep 1; tap "Show where I am"; for i in 1 2 3 4 5 6; do adb emu geo fix 5.07 36.71; sleep 2; done; shot 13-where 4
-tap "New report"; tap "Power cut"; shot 14-report; tap "On the map"; shot 15-place 6; $A input swipe 400 1200 700 1300 400; sleep 2; tap "It's here"; shot 16-placed
-tap "Save and send"; shot 17-share 5; back; shot 18-saved 8; back
-tap "Map style and layers"; shot 19-layers; tap "Space"; back; shot 20-space 25; tap "Map style and layers"; tap "Simple"; back
-tap "Search a town or wilaya"; $A input text oran; shot 21-search 3; back; back
-tap "My wilaya"; tap "Settings"; tap "Light"; shot 22-settings; back; tap "Map"; shot 23-light 12
-tap "My wilaya"; shot 24-light-wilaya; tap "Settings"; tap "العربية"; back; shot 25-arabic-wilaya; tap "الخريطة"; shot 26-arabic 12; tap "طوارئ|الطوارئ"; shot 27-arabic-emergency; tap "الخريطة"
-tap "ولايتي"; tap "الإعدادات"; tap "Français"; tap "Sombre"; back; tap "Carte"; shot 28-french 10
+tap "Fires[^\"]*"; shot 02-fires; back
+tap "(Near|[0-9]+ km from) [^\"]*"; shot 03-fire 14; back
+tap "Map style and layers"; tap "Space"; back; shot 04-space 20; tap "Map style and layers"; tap "Simple"; back
+tap "My wilaya"; tap "Blida"; tap "Settings"; tap "Dark"; back; shot 05-wilaya; tap "Map"; shot 06-dark 12
+tap "New report"; tap "Water cut"; shot 07-report; tap "Close"
+tap "Emergency"; shot 08-emergency; tap "Map"
 $A dumpsys gfxinfo $P | grep -E "Janky frames:|Total frames|90th" | tee -a shots/notes.txt
 $A am force-stop $P; $A svc wifi disable; $A svc data disable; $A am start -W -n $P/.MainActivity >/dev/null; shot 29-offline 15
 adb logcat -d | grep -E "Process: $P|ANR in $P" -A14 | head -60 | tee -a shots/notes.txt
