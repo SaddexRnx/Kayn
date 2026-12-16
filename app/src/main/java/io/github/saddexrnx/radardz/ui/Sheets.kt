@@ -186,9 +186,10 @@ fun NearMeSheet(
                 Message(s.outsideAlgeria, null)
             }
             state.checkedAt == null -> SheetTitle(s.neverLoaded, if (state.failed) s.noNetwork else null)
+            !state.passed(24) -> SheetTitle(s.noPass(24))
             else -> {
                 val near = state.firesNear(50.0)
-                val age = s.satelliteDataUntil(state.newestData?.let { clock(context, it, s) } ?: "–")
+                val age = s.lastHours(24) + ". " + s.satelliteDataUntil(state.newestData?.let { clock(context, it, s) } ?: "–")
                 SheetTitle(
                     if (near.isEmpty()) s.nothingNear else s.within50(near.size),
                     if (near.isEmpty()) "$age. ${s.noFiresNote}" else "$age. ${s.unconfirmed}",

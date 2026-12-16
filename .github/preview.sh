@@ -20,7 +20,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 $A am start -W -n $P/.MainActivity | tee -a shots/notes.txt
 shot 01-start 40
 $A input swipe 400 1200 800 1600 600; shot 02-dragged 6
-tap "Show the whole country|Whole country"; tap "Last 6 h"; shot 03-sixhours 2; tap "Last 24 h"
+tap "Show all of Algeria"; tap "Last 6 h"; shot 03-sixhours 2; tap "Last 24 h"
 tap "Latest"; shot 04-latest 2
 tap "[^\"]*ago · [^\"]*"; shot 05-card 12
 back
@@ -30,7 +30,7 @@ tap "Near me"; for i in 1 2 3 4 5 6; do adb emu geo fix 4.46 36.46; sleep 2; don
 tap "Emergency"; shot 08-emergency 2
 tap "Civil Protection"; shot 09-dial 8; back; back
 $A am start -n $P/.MainActivity; sleep 3; tap "Map"
-tap "Search[^\"]*"; tap "Wilaya[^\"]*|Search[^\"]*"; $A input text bejaia; shot 10-search 3
+tap "Search"; tap "Wilaya or town"; $A input text bejaia; shot 10-search 3
 tap "Béjaïa"; shot 11-bejaia 15
 tap "How it works|About[^\"]*"; shot 12-about 3; back
 tap "EN|English"; tap "العربية"; shot 13-arabic 4
