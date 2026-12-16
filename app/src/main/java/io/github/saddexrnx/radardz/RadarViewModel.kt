@@ -12,6 +12,8 @@ import io.github.saddexrnx.radardz.core.ReportKind
 import io.github.saddexrnx.radardz.core.SatelliteStatus
 import io.github.saddexrnx.radardz.core.Snapshot
 import io.github.saddexrnx.radardz.core.SpotKind
+import io.github.saddexrnx.radardz.core.UsefulKind
+import io.github.saddexrnx.radardz.core.UsefulPlaces
 import io.github.saddexrnx.radardz.core.Wilaya
 import io.github.saddexrnx.radardz.core.WilayaWeather
 import io.github.saddexrnx.radardz.core.distanceKm
@@ -71,6 +73,9 @@ data class RadarState(
     val sending: Boolean = false,
     /** Why the last report or answer didn't go through. */
     val refusal: Refusal? = null,
+    val useful: UsefulPlaces? = null,
+    /** The kind of place shown on the map right now. */
+    val near: UsefulKind? = null,
     val hours: Int = 24,
     val now: Long = System.currentTimeMillis(),
     val me: LatLng? = null,
@@ -264,6 +269,18 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
                 spots = spots, firesAt = data.firesAt, satellites = data.satellites,
                 quakes = quakes ?: it.quakes, weather = data.weather ?: it.weather,
             )
+        }
+    }
+
+    /** Shows one kind of useful place on the map, or none. The list is only read when it's first needed. */
+    fun showNear(kind: UsefulKind?) {
+        _state.update { it.copy(near = kind) }
+        if (kind == null || _state.value.useful != null) return
+        viewModelScope.launch {
+            val places = withContext(Dispatchers.IO) {
+                UsefulPlaces.parse(getApplication<Application>().assets.open("useful.tsv").bufferedReader().use { it.readText() })
+            }
+            _state.update { it.copy(useful = places) }
         }
     }
 

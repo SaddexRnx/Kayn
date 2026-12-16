@@ -205,4 +205,20 @@ class CoreTest {
         val alerts = Alerts.pick(w16, emptyList(), emptyList(), emptyList(), 0, listOf(report("a", 1), report("b", 2)))
         assertEquals(listOf("report:b"), alerts.map { it.key })
     }
+
+    @Test fun `useful places are read and sorted by distance`() {
+        val places = UsefulPlaces.parse("PHARMACY\t36.7\t3.1\tAmel\t\t021000000\t1\nPHARMACY\t36.71\t3.1\t\tالأمل\t\t\nPOLICE\t36.7\t3.1\t\t\t\t\nNEW_KIND\t1\t1\t\t\t\t\n")
+        val near = places.nearest(UsefulKind.PHARMACY, LatLng(36.712, 3.1), 5)
+        assertEquals(listOf("الأمل", ""), near.map { it.first.nameAr })
+        assertTrue(near[1].first.always)
+        assertEquals(1, places.of(UsefulKind.POLICE).size)
+    }
+
+    @Test fun `the places in the app are complete and in Algeria`() {
+        val places = UsefulPlaces.parse(java.io.File("src/main/assets/useful.tsv").readText())
+        assertTrue(places.of(UsefulKind.HOSPITAL).size > 500)
+        assertTrue(places.of(UsefulKind.PHARMACY).size > 2000)
+        UsefulKind.entries.flatMap(places::of).forEach { assertTrue("${it.at}", it.at.lat in 18.5..37.6 && it.at.lng in -9.0..12.5) }
+        assertTrue("Algiers has a pharmacy close by", places.nearest(UsefulKind.PHARMACY, LatLng(36.765, 3.055), 1).single().second < 2)
+    }
 }

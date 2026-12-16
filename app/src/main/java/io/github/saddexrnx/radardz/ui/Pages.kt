@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.saddexrnx.radardz.Locating
 import io.github.saddexrnx.radardz.RadarState
+import io.github.saddexrnx.radardz.core.UsefulKind
 import io.github.saddexrnx.radardz.core.Wilaya
 import io.github.saddexrnx.radardz.core.WilayaWeather
 import kotlin.math.roundToInt
@@ -279,7 +280,7 @@ private fun what(s: Strings) = s.t(
 
 /** The numbers first, then help nearby, then what to do. All of it works without internet. */
 @Composable
-fun EmergencyPage(state: RadarState, s: Strings, onLocate: () -> Unit) {
+fun EmergencyPage(state: RadarState, s: Strings, onLocate: () -> Unit, onNear: (UsefulKind) -> Unit) {
     val context = LocalContext.current
     var guide by rememberSaveable { mutableStateOf<Guide?>(null) }
     guide?.let { open ->
@@ -313,10 +314,13 @@ fun EmergencyPage(state: RadarState, s: Strings, onLocate: () -> Unit) {
             }
         }
         Heading(s.t("Find near me", "Trouver près de moi", "أقرب مكان"), Modifier.padding(top = 10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Help(Sign.HOSPITAL, Ink.ember, s.t("Hospital", "Hôpital", "مستشفى")) { context.findNear("hôpital", me) }
-            Help(Sign.PILL, Ink.green, s.t("Pharmacy", "Pharmacie", "صيدلية")) { context.findNear("pharmacie", me) }
-            Help(Sign.TRUCK, Ink.gold, s.t("Fire station", "Protection civile", "الحماية المدنية")) { context.findNear("protection civile", me) }
+        listOf(
+            listOf(UsefulKind.HOSPITAL, UsefulKind.PHARMACY, UsefulKind.RESCUE),
+            listOf(UsefulKind.POLICE, UsefulKind.GENDARMERIE, UsefulKind.BLOOD),
+        ).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { k -> Help(k.sign, k.tone(), s.useful(k, many = true)) { onNear(k) } }
+            }
         }
         Heading(s.t("What to do, works offline", "Que faire ? Disponible hors ligne", "ماذا تفعل؟ يعمل بلا إنترنت"), Modifier.padding(top = 10.dp))
         Guide.entries.chunked(2).forEach { pair ->

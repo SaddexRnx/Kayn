@@ -4,6 +4,8 @@ import io.github.saddexrnx.radardz.core.Certainty
 import io.github.saddexrnx.radardz.core.Danger
 import io.github.saddexrnx.radardz.core.Nearest
 import io.github.saddexrnx.radardz.core.ReportKind
+import io.github.saddexrnx.radardz.core.Useful
+import io.github.saddexrnx.radardz.core.UsefulKind
 import io.github.saddexrnx.radardz.core.Wilaya
 import io.github.saddexrnx.radardz.data.Refusal
 import java.util.Locale
@@ -135,6 +137,39 @@ class Strings(
 
     fun offlineSince(age: Long): String =
         t("No connection · data from ${short(age)} ago", "Hors connexion · données d'il y a ${short(age)}", "لا يوجد اتصال · بيانات قبل ${short(age)}")
+
+    val always get() = t("open day and night", "ouvert jour et nuit", "مفتوح ليلًا ونهارًا")
+    val mapMayBeOld get() = t(
+        "From OpenStreetMap, a map made by volunteers. Some places are missing or have moved.",
+        "Source : OpenStreetMap, une carte faite par des bénévoles. Des lieux peuvent manquer ou avoir déménagé.",
+        "المصدر: خريطة OpenStreetMap التي ينجزها متطوعون. قد تنقصها أماكن أو تكون قد تغيّرت.",
+    )
+    val hoursUnknown get() = t(
+        "We don't know if it's open now. At night or on Friday, call before you go.",
+        "Nous ne savons pas si elle est ouverte. La nuit ou le vendredi, appelez avant de vous déplacer.",
+        "لا نعرف إن كانت مفتوحة الآن. ليلًا أو يوم الجمعة، اتصل قبل أن تذهب.",
+    )
+
+    fun useful(k: UsefulKind, many: Boolean = false): String = when (k) {
+        UsefulKind.HOSPITAL -> if (many) t("Hospitals", "Hôpitaux", "مستشفيات") else t("Hospital", "Hôpital", "مستشفى")
+        UsefulKind.PHARMACY -> if (many) t("Pharmacies", "Pharmacies", "صيدليات") else t("Pharmacy", "Pharmacie", "صيدلية")
+        UsefulKind.CLINIC -> if (many) t("Clinics", "Cliniques", "عيادات") else t("Clinic", "Clinique ou cabinet", "عيادة")
+        UsefulKind.RESCUE -> t("Civil Protection", "Protection civile", "الحماية المدنية")
+        UsefulKind.POLICE -> t("Police", "Police", "الشرطة")
+        UsefulKind.GENDARMERIE -> t("Gendarmerie", "Gendarmerie", "الدرك الوطني")
+        UsefulKind.FUEL -> if (many) t("Fuel", "Stations-service", "محطات الوقود") else t("Fuel station", "Station-service", "محطة وقود")
+        UsefulKind.BLOOD -> if (many) t("Blood donation", "Don du sang", "التبرع بالدم") else t("Blood donation centre", "Centre de don du sang", "مركز التبرع بالدم")
+    }
+
+    /** Its name, or just what it is when the map has no name for it. */
+    fun name(p: Useful): String =
+        (if (language == Language.ARABIC) p.nameAr.ifEmpty { p.nameFr } else p.nameFr.ifEmpty { p.nameAr }).ifEmpty { useful(p.kind) }
+
+    fun distance(km: Double): String = when {
+        km < 1 -> t("${(km * 20).roundToInt() * 50} m", "${(km * 20).roundToInt() * 50} m", "${(km * 20).roundToInt() * 50} م")
+        km < 10 -> "%.1f".format(Locale.ROOT, km).let { t("$it km", "${it.replace('.', ',')} km", "$it كم") }
+        else -> t("${km.roundToInt()} km", "${km.roundToInt()} km", "${km.roundToInt()} كم")
+    }
 
     fun confirmed(yes: Int): String = when {
         yes <= 0 -> t("One person says so. Not confirmed yet.", "Signalé par une seule personne, pas encore confirmé.", "بلّغ عنه شخص واحد ولم يؤكّده أحد بعد.")
