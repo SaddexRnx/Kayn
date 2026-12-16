@@ -19,22 +19,15 @@ sleep 45
 adb install app/build/outputs/apk/debug/app-debug.apk
 $A am start -W -n $P/.MainActivity | tee -a shots/notes.txt
 shot 01-start 40
-$A input swipe 400 1200 800 1600 600; shot 02-dragged 6
-tap "Show all of Algeria"; tap "Last 6 h"; shot 03-sixhours 2; tap "Last 24 h"
-tap "Latest"; shot 04-latest 2
-tap "[^\"]*ago · [^\"]*"; shot 05-card 12
-back
-tap "Near me"; shot 06-near 2; back
+$A dumpsys gfxinfo $P reset >/dev/null
+tap "Search"; shot 02-search-empty 4; tap "Wilaya or town"; $A input text bejaia; shot 03-search 4
+tap "Béjaïa"; shot 04-bejaia 15
+tap "Show all of Algeria"; $A input tap 735 850; sleep 4
+tap "How it works"; shot 05-about 4; back
 $A pm grant $P android.permission.ACCESS_FINE_LOCATION; $A pm grant $P android.permission.ACCESS_COARSE_LOCATION
-tap "Near me"; for i in 1 2 3 4 5 6; do adb emu geo fix 4.46 36.46; sleep 2; done; shot 07-near-found 3; back
-tap "Emergency"; shot 08-emergency 2
-tap "Civil Protection"; shot 09-dial 8; back; back
-$A am start -n $P/.MainActivity; sleep 3; tap "Map"
-tap "Search"; tap "Wilaya or town"; $A input text bejaia; shot 10-search 3
-tap "Béjaïa"; shot 11-bejaia 15
-tap "How it works|About[^\"]*"; shot 12-about 3; back
-tap "EN|English"; tap "العربية"; shot 13-arabic 4
-tap "الأحدث"; shot 14-arabic-latest 3; back
+tap "Near me"; for i in 1 2 3 4 5 6; do adb emu geo fix 5.70 36.15; sleep 2; done; shot 06-near 4
+tap "[^\"]*ago · [^\"]*"; shot 07-card 12
+$A am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P; shot 08-icon 6
 $A dumpsys gfxinfo $P | grep -E "Janky|Total frames|90th" | tee -a shots/notes.txt
 $A am force-stop $P; $A svc wifi disable; $A svc data disable; $A am start -W -n $P/.MainActivity >/dev/null; shot 15-offline 12
 adb logcat -d | grep -E "Process: $P|ANR in $P" -A12 | head -60 | tee -a shots/notes.txt
