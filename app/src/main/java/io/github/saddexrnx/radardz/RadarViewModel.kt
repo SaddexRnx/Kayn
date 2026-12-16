@@ -60,7 +60,7 @@ data class RadarState(
     val failed: Boolean = false,
     val reports: List<Report> = emptyList(),
     val mine: Set<String> = emptySet(),
-    val answered: Set<String> = emptySet(),
+    val answered: Map<String, String> = emptyMap(),
     val sending: Boolean = false,
     /** Why the last report or answer didn't go through. */
     val refusal: Refusal? = null,
@@ -116,7 +116,7 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val locator = Locator(app)
     private val people = ReportFeed(app, settings)
-    private var sent: List<Report> = emptyList()
+    private val done = mutableMapOf<String, Report.Done>()
     private var feed: LiveFeed? = null
     private var job: Job? = null
 
@@ -176,42 +176,51 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     fun updateReports() {
         viewModelScope.launch {
             val list = try { people.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
-            _state.update { it.copy(reports = Report.merge(list, sent, System.currentTimeMillis())) }
+            _state.update { it.copy(reports = Report.merge(list, done, System.currentTimeMillis())) }
         }
     }
 
-    /** Publishes a report, then calls [done] with it, or leaves the reason in the state. */
-    fun send(kind: ReportKind, text: String, at: LatLng, done: (Report) -> Unit) = online {
+    /** Publishes a report, then calls [then] with it, or leaves the reason in the state. */
+    fun send(kind: ReportKind, text: String, at: LatLng, then: (Report) -> Unit) = online {
         val (id, merged) = people.add(kind, text, at)
         val now = System.currentTimeMillis()
         val known = _state.value.reports.find { it.id == id }
-        val report = known?.copy(yes = known.yes + if (merged && id !in settings.mine) 1 else 0, last = now)
-            ?: Report(id, kind, text, at, now)
-        if (merged) settings.answered += id else settings.mine += id
-        sent = listOf(report) + sent.filter { it.id != id }
-        _state.update { s -> s.copy(reports = listOf(report) + s.reports.filter { it.id != id }, mine = settings.mine, answered = settings.answered) }
-        done(report)
+        // The same thing was already reported close by: this counts as "me too" there, once.
+        val counts = merged && id !in settings.mine && settings.answered[id] != "yes"
+        if (counts) settings.answered += id to "yes"
+        if (!merged) settings.mine += id
+        val report = known?.copy(yes = known.yes + if (counts) 1 else 0, last = now) ?: Report(id, kind, text, at, now)
+        keep(id, report)
+        then(report)
     }
 
     /** "yes" (me too), "over" or "wrong". */
-    fun answer(report: Report, vote: String, done: () -> Unit) = online {
+    fun answer(report: Report, vote: String, then: () -> Unit) = online {
         people.vote(report.id, vote)
-        settings.answered += report.id
-        val own = report.id in settings.mine
-        _state.update { s ->
-            val list = if (vote == "yes") s.reports.map { if (it.id == report.id) it.copy(yes = it.yes + 1, last = System.currentTimeMillis()) else it }
-            else if (own && report.yes == 0) s.reports.filter { it.id != report.id } else s.reports
-            s.copy(reports = list, answered = settings.answered)
-        }
-        if (own && vote == "over") sent = sent.filter { it.id != report.id }
-        done()
+        val before = settings.answered[report.id]
+        settings.answered += report.id to vote
+        val yes = report.yes + (if (vote == "yes") 1 else 0) - (if (before == "yes") 1 else 0)
+        // The author alone can close a report that nobody else confirmed.
+        val closed = vote == "over" && report.id in settings.mine && report.yes == 0
+        keep(report.id, if (closed) null else report.copy(yes = yes.coerceAtLeast(0), last = if (vote == "yes") System.currentTimeMillis() else report.last))
+        then()
     }
 
-    fun remove(report: Report, done: () -> Unit) = online {
+    fun remove(report: Report, then: () -> Unit) = online {
         people.remove(report.id)
-        sent = sent.filter { it.id != report.id }
-        _state.update { s -> s.copy(reports = s.reports.filter { it.id != report.id }) }
-        done()
+        keep(report.id, null)
+        then()
+    }
+
+    private fun keep(id: String, report: Report?) {
+        done[id] = Report.Done(report, System.currentTimeMillis())
+        _state.update { s ->
+            s.copy(
+                reports = if (report == null) s.reports.filter { it.id != id }
+                else if (s.reports.any { it.id == id }) s.reports.map { if (it.id == id) report else it } else listOf(report) + s.reports,
+                mine = settings.mine, answered = settings.answered,
+            )
+        }
     }
 
     fun forgetRefusal() = _state.update { it.copy(refusal = null) }

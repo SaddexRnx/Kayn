@@ -58,10 +58,10 @@ class Settings(context: Context) {
         get() = prefs.getString("mine", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
         set(v) = put("mine", v.toList().takeLast(200).joinToString(","))
 
-    /** Reports this phone has already answered. */
-    var answered: Set<String>
-        get() = prefs.getString("answered", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
-        set(v) = put("answered", v.toList().takeLast(300).joinToString(","))
+    /** What this phone answered to which report: "yes", "over" or "wrong". */
+    var answered: Map<String, String>
+        get() = prefs.getString("answers", "").orEmpty().split(',').filter { ':' in it }.associate { it.substringBefore(':') to it.substringAfter(':') }
+        set(v) = put("answers", v.toList().takeLast(300).joinToString(",") { "${it.first}:${it.second}" })
 
     var alerted: List<String>
         get() = prefs.getString("alerted", "").orEmpty().lines().filter { it.isNotEmpty() }

@@ -143,6 +143,8 @@ data class Snapshot(
     val satellites: List<SatelliteStatus>,
     val quakes: List<Quake>?,
     val weather: List<WilayaWeather>?,
+    /** Only those that people confirmed. */
+    val confirmed: List<Report> = emptyList(),
 ) {
     companion object {
         private const val DAY = 86_400_000L
@@ -166,6 +168,7 @@ data class Snapshot(
                 weather = part("weather") { p ->
                     Weather.parse(p.getJSONArray("data"), doc.optJSONObject("air")?.optJSONArray("data"), wilayas, today)
                 }?.takeIf { it.isNotEmpty() },
+                confirmed = doc.optJSONArray("reports")?.let { r -> runCatching { Report.read(r.toString()) }.getOrNull() }.orEmpty(),
             )
         }
     }
@@ -241,12 +244,18 @@ data class Report(
         }
 
         /**
-         * The list from the server, plus what this phone sent a moment ago: the server's copy can be
-         * a few minutes behind, and nobody should see their own report vanish.
+         * The list from the server, with what this phone just did: the server's copy can be a few minutes
+         * behind, and nobody should see their own report vanish or a deleted one come back.
          */
-        fun merge(server: List<Report>, sent: List<Report>, now: Long): List<Report> {
-            val known = server.map { it.id }.toSet()
-            return sent.filter { it.id !in known && now - it.time < 5 * 60_000 } + server
+        fun merge(server: List<Report>, done: Map<String, Done>, now: Long): List<Report> {
+            val recent = done.filterValues { now - it.at < 5 * 60_000 }
+            val changed = recent.mapNotNull { (id, d) ->
+                d.report?.let { mine -> server.find { it.id == id }?.takeIf { it.yes >= mine.yes } ?: mine }
+            }
+            return changed + server.filter { it.id !in recent }
         }
     }
+
+    /** What this phone did to a report at [at]. No [report] means it's gone. */
+    data class Done(val report: Report?, val at: Long)
 }
