@@ -118,12 +118,8 @@ private fun Head(state: RadarState, s: Strings, onUpdate: () -> Unit) {
                 else -> Note(s.t("NASA hasn't answered yet.", "La NASA n'a pas encore répondu.", "لم تُجب ناسا بعد."))
             }
         }
-        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "update")
-        val turn by spin.run {
-            animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
-        }
         Press(onUpdate, Modifier.size(46.dp), RoundedCornerShape(23.dp), Ink.card, label = s.update, enabled = !state.loading) {
-            SignIcon(Sign.REFRESH, 21.dp, modifier = if (state.loading) Modifier.graphicsLayer { rotationZ = turn } else Modifier)
+            SignIcon(Sign.REFRESH, 21.dp, modifier = if (state.loading) Modifier.turning() else Modifier)
         }
     }
 }
