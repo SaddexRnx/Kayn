@@ -257,7 +257,7 @@ fun RadarApp(model: RadarViewModel) {
                                 camera.flyTo(at, zoom)
                             }
                             Page.REPORT -> ReportPage(
-                                state, s, draft, camera.center,
+                                state, s, draft,
                                 onClose = { page = null },
                                 onPlace = { page = null; placing = true },
                                 onLocate = locate,

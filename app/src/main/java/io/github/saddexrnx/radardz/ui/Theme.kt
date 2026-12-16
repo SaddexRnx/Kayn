@@ -1,11 +1,13 @@
 package io.github.saddexrnx.radardz.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -109,5 +111,8 @@ fun RadarTheme(shade: Shade, content: @Composable () -> Unit) {
         surfaceContainer = p.panel, surfaceContainerLow = p.panel, surfaceContainerHigh = p.card, surfaceContainerHighest = p.card,
         outline = p.line, outlineVariant = p.line, error = p.ember.on,
     )
-    MaterialTheme(colorScheme = scheme, typography = type, content = content)
+    MaterialTheme(colorScheme = scheme, typography = type) {
+        // Without this, text outside a button or a card is black, also at night.
+        CompositionLocalProvider(LocalContentColor provides p.text, content = content)
+    }
 }
