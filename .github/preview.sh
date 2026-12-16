@@ -1,39 +1,41 @@
 P=io.github.saddexrnx.radardz
 mkdir -p shots
-shot() { sleep ${2:-2}; adb exec-out screencap -p > shots/$1.png; }
-tap() { # tap the element whose text or description is $1
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml >/dev/null 2>&1
-  python3 - "$1" <<'PY' > t.txt
+A="adb shell"
+$A settings put global hide_error_dialogs 1
+shot() { sleep ${2:-3}; adb exec-out screencap -p > shots/$1.png; }
+tap() { # tap the first element whose text or description matches the pattern $1
+  for n in 1 2 3; do
+  rm -f u.xml; $A uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml >/dev/null 2>&1
+  python3 - "$1" > t.txt 2>/dev/null <<'PY'
 import re,sys,html
 t=html.unescape(open('u.xml',encoding='utf8').read())
-m=re.search(r'(?:text|content-desc)="'+re.escape(sys.argv[1])+r'"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
-print(*( [(int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2] if m else [] ))
+m=re.search(r'(?:text|content-desc)="(?:'+sys.argv[1]+r')"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+if m: print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2)
 PY
-  if [ -s t.txt ] && [ "$(wc -w < t.txt)" = 2 ]; then adb shell input tap $(cat t.txt); else echo "NOT FOUND: $1" | tee -a shots/notes.txt; fi; sleep 1.5; }
+  if [ -s t.txt ]; then $A input tap $(cat t.txt); sleep 2; return; fi; sleep 4; done
+  echo "NOT FOUND: $1" | tee -a shots/notes.txt; }
+back() { $A input keyevent 4; sleep 2; }
+sleep 45
 adb install app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n $P/.MainActivity | tee -a shots/notes.txt
-shot 01-start 12
-tap "Update (about 10 MB)"; shot 02-data 30
-adb shell input swipe 400 1200 800 1500 400; shot 03-dragged 4
+$A am start -W -n $P/.MainActivity | tee -a shots/notes.txt
+shot 01-start 40
+$A input swipe 400 1200 800 1600 600; shot 02-dragged 6
+tap "Show the whole country|Whole country"; tap "Last 6 h"; shot 03-sixhours 2; tap "Last 24 h"
 tap "Latest"; shot 04-latest 2
-adb shell input keyevent 4; sleep 1
-tap "Near me"; shot 05-near 2
-adb shell input keyevent 4; sleep 1
-adb emu geo fix 4.46 36.46; adb shell pm grant $P android.permission.ACCESS_FINE_LOCATION; adb shell pm grant $P android.permission.ACCESS_COARSE_LOCATION
-tap "Near me"; (for i in 1 2 3 4 5 6; do adb emu geo fix 4.46 36.46; sleep 2; done) ; shot 06-near-found 3
-adb shell input keyevent 4; sleep 1
-tap "Emergency"; shot 07-emergency 2
-adb shell input keyevent 4; sleep 1
-tap "Search"; adb shell input text bejaia; shot 08-search 2
-tap "Béjaïa"; shot 09-bejaia 8
-tap "How it works"; shot 10-about 2
-adb shell input keyevent 4; sleep 1
-tap "EN"; tap "العربية"; shot 11-arabic 3
-tap "الأحدث"; shot 12-arabic-latest 2
-python3 - <<'PY' > t.txt
-PY
-adb shell input tap 540 1100; shot 13-card 9
-adb shell am force-stop $P; adb shell svc wifi disable; adb shell svc data disable; adb shell am start -W -n $P/.MainActivity >/dev/null; shot 14-offline 8
-adb logcat -d | grep -E "FATAL|AndroidRuntime|$P.*(E|W)/" | head -40 | tee -a shots/notes.txt
-adb shell dumpsys gfxinfo $P | grep -E "Janky|Total frames|90th" | tee -a shots/notes.txt
+tap "[^\"]*ago · [^\"]*"; shot 05-card 12
+back
+tap "Near me"; shot 06-near 2; back
+$A pm grant $P android.permission.ACCESS_FINE_LOCATION; $A pm grant $P android.permission.ACCESS_COARSE_LOCATION
+tap "Near me"; for i in 1 2 3 4 5 6; do adb emu geo fix 4.46 36.46; sleep 2; done; shot 07-near-found 3; back
+tap "Emergency"; shot 08-emergency 2
+tap "Civil Protection"; shot 09-dial 8; back; back
+$A am start -n $P/.MainActivity; sleep 3; tap "Map"
+tap "Search[^\"]*"; tap "Wilaya[^\"]*|Search[^\"]*"; $A input text bejaia; shot 10-search 3
+tap "Béjaïa"; shot 11-bejaia 15
+tap "How it works|About[^\"]*"; shot 12-about 3; back
+tap "EN|English"; tap "العربية"; shot 13-arabic 4
+tap "الأحدث"; shot 14-arabic-latest 3; back
+$A dumpsys gfxinfo $P | grep -E "Janky|Total frames|90th" | tee -a shots/notes.txt
+$A am force-stop $P; $A svc wifi disable; $A svc data disable; $A am start -W -n $P/.MainActivity >/dev/null; shot 15-offline 12
+adb logcat -d | grep -E "Process: $P|ANR in $P" -A12 | head -60 | tee -a shots/notes.txt
 true

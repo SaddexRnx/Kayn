@@ -51,16 +51,21 @@ class MapCamera(center: LatLng = HOME, zoom: Double = -1.0) {
     var view by mutableStateOf(MapView(center, zoom, 0.0, 0.0))
         private set
 
-    fun resize(width: Int, height: Int, unit: Double) {
+    private var covered = 0.0
+
+    /** [covered] is the height of the panel that lies over the top of the map. */
+    fun resize(width: Int, height: Int, unit: Double, covered: Double) {
+        this.covered = covered
         val first = view.zoom < 0
         view = view.copy(width = width.toDouble(), height = height.toDouble(), unit = unit)
-        if (first) view = view.copy(zoom = homeZoom())
+        if (first) view = homeView()
     }
 
-    /** The zoom at which the whole country fits. */
-    private fun homeZoom(): Double {
-        val fit = min(view.width / 17.0, view.height / 26.0) / view.unit
-        return (ln(fit * 360.0 / 256.0) / ln(2.0)).coerceIn(MapView.MIN_ZOOM, 7.0)
+    /** The whole country, in the part of the map that the top panel leaves free. */
+    private fun homeView(): MapView {
+        val fit = min(view.width / 22.0, (view.height - covered) / 22.0) / view.unit
+        val zoom = (ln(fit * 360.0 / 256.0) / ln(2.0)).coerceIn(MapView.MIN_ZOOM, 7.0)
+        return view.copy(center = HOME, zoom = zoom).pan(0.0, covered / 2)
     }
 
     fun pan(by: Offset) { view = view.pan(by.x.toDouble(), by.y.toDouble()) }
@@ -83,7 +88,7 @@ class MapCamera(center: LatLng = HOME, zoom: Double = -1.0) {
         }
     }
 
-    suspend fun home() = flyTo(HOME, homeZoom())
+    suspend fun home() = homeView().let { flyTo(it.center, it.zoom) }
 
     companion object {
         val HOME = LatLng(28.6, 1.7)
@@ -133,7 +138,7 @@ fun FireMap(
     Canvas(
         modifier
             .semantics { contentDescription = description }
-            .onSizeChanged { camera.resize(it.width, it.height, unit) }
+            .onSizeChanged { camera.resize(it.width, it.height, unit, 200.0 * density.density) }
             .pointerInput(Unit) {
                 detectTransformGestures { at, pan, zoom, _ ->
                     camera.pan(pan)

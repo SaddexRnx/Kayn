@@ -136,7 +136,7 @@ fun RadarApp(model: RadarViewModel) {
                     HourChips(state, s, model::setHours)
                 }
                 if (selected == null) {
-                    Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapButton(s.zoomIn, Icons.Default.Add) { camera.zoomBy(2.0) }
                         MapButton(s.zoomOut, null) { camera.zoomBy(0.5) }
                         MapButton(s.wholeCountry, Icons.Default.Home) { scope.launch { camera.home() } }
@@ -183,7 +183,8 @@ fun RadarApp(model: RadarViewModel) {
 
 /** The one line that matters. It never says "all clear", only what was or wasn't seen. */
 private fun headline(state: RadarState, s: Strings): String = when {
-    state.checkedAt == null -> if (state.failed) s.noNetwork else s.neverLoaded
+    state.checkedAt == null -> if (state.loading) s.updating else if (state.failed) s.noNetwork else s.neverLoaded
+    state.nothingPassed -> s.noPass(state.hours)
     state.fires.isEmpty() -> s.noFires
     else -> s.possibleFires(state.fires.size)
 }

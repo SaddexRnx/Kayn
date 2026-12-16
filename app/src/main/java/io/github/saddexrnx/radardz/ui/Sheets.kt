@@ -118,6 +118,7 @@ fun LatestSheet(state: RadarState, s: Strings, onSelect: (PlacedSpot) -> Unit) {
         val fires = state.fires
         when {
             state.checkedAt == null -> SheetTitle(s.neverLoaded, if (state.loading) s.updating else s.noNetwork.takeIf { state.failed })
+            state.nothingPassed -> SheetTitle(s.noPass(state.hours))
             fires.isEmpty() -> SheetTitle("${s.noFires}, ${s.lastHours(state.hours).lowercase(s.language.locale)}", s.noFiresNote)
             else -> SheetTitle(s.possibleFires(fires.size), s.lastHours(state.hours) + ". " + s.unconfirmed)
         }
