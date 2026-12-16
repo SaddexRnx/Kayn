@@ -330,13 +330,15 @@ private fun addLayers(style: Style) {
     style.addLayer(
         SymbolLayer("weather", "weather").withFilter(not(has("icon"))).withProperties(
             textField(get("t")), textFont(bold), textSize(13f), textColor(text), textHaloColor(night), textHaloWidth(1.6f),
-        ),
+            // Above the town's name, and without pushing that name off the map.
+            textOffset(arrayOf(0f, -1.3f)), textIgnorePlacement(true),
+        ).apply { minZoom = 5f },
     )
     style.addLayer(
         SymbolLayer("weather-warning", "weather").withFilter(has("icon")).withProperties(
-            iconImage(get("icon")), iconSize(.85f), iconAllowOverlap(true),
+            iconImage(get("icon")), iconSize(.8f), iconAllowOverlap(true), iconIgnorePlacement(true), iconOffset(arrayOf(0f, -24f)),
             textField(get("t")), textFont(bold), textSize(12f), textColor(text), textHaloColor(night), textHaloWidth(1.6f),
-            textOffset(arrayOf(0f, 1.9f)), textOptional(true),
+            textAnchor("left"), textOffset(arrayOf(1.4f, -1.6f)), textOptional(true), textIgnorePlacement(true),
         ),
     )
     style.addLayer(

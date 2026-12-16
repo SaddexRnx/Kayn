@@ -252,9 +252,10 @@ fun SettingsSheet(state: RadarState, s: Strings, onLanguage: (Language) -> Unit,
 
         Part(s.t("NASA key", "Clé NASA", "مفتاح ناسا"))
         Text(
-            if (state.hasNasaKey) s.t("A key is set. Updates take a few KB.", "Une clé est enregistrée. Une mise à jour prend quelques Ko.", "المفتاح مُسجّل. كل تحديث يستهلك بضعة كيلوبايت.")
+            if (state.keyRefused) problem(state, s)
+            else if (state.hasNasaKey) s.t("A key is set. Updates take a few KB.", "Une clé est enregistrée. Une mise à jour prend quelques Ko.", "المفتاح مُسجّل. كل تحديث يستهلك بضعة كيلوبايت.")
             else s.t("Without a key, an update takes about 10 MB. The key is free.", "Sans clé, une mise à jour prend environ 10 Mo. La clé est gratuite.", "بدون مفتاح، يستهلك التحديث حوالي 10 ميغابايت. المفتاح مجاني."),
-            style = MaterialTheme.typography.bodyMedium, color = Ink.soft,
+            style = MaterialTheme.typography.bodyMedium, color = if (state.keyRefused) Ink.oldest else Ink.soft,
         )
         val valid = key.isBlank() || Settings.KEY.matches(key.trim())
         OutlinedTextField(

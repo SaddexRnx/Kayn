@@ -198,9 +198,13 @@ private val LayersIcon: ImageVector = ImageVector.Builder("Layers", 24.dp, 24.dp
     }
 }.build()
 
+internal fun problem(state: RadarState, s: Strings) = if (state.keyRefused) {
+    s.t("NASA refused the key. Check it in the settings.", "La NASA a refusé la clé. Vérifiez-la dans les réglages.", "رفضت ناسا المفتاح. تحقّق منه في الإعدادات.")
+} else s.noNetwork
+
 /** The one line that matters. It never says "all clear", only what was or wasn't seen. */
 private fun headline(state: RadarState, s: Strings): String = when {
-    state.checkedAt == null -> if (state.loading) s.updating else if (state.failed) s.noNetwork else s.neverLoaded
+    state.checkedAt == null -> if (state.loading) s.updating else if (state.failed) problem(state, s) else s.neverLoaded
     state.nothingPassed -> s.noPass(state.hours)
     state.fires.isEmpty() -> s.noFires
     else -> s.possibleFires(state.fires.size)
@@ -226,7 +230,7 @@ private fun TopPanel(state: RadarState, s: Strings, onPage: (Page) -> Unit, onUp
                         Text(s.satelliteDataUntil(clock(context, it, s)), style = MaterialTheme.typography.bodyMedium, color = Ink.soft)
                     }
                     if (state.failed && state.checkedAt != null) {
-                        Text(s.noNetwork, style = MaterialTheme.typography.bodyMedium, color = Ink.oldest)
+                        Text(problem(state, s), style = MaterialTheme.typography.bodyMedium, color = Ink.oldest)
                     }
                 }
                 if (state.loading) {
@@ -279,7 +283,7 @@ private fun LayerChips(state: RadarState, s: Strings, onHours: (Int) -> Unit, on
 @Composable
 private fun MapButton(label: String, icon: ImageVector?, onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Ink.panel)
+        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Ink.raised)
             .clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
