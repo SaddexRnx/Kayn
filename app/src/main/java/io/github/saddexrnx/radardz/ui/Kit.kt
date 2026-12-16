@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateFormat
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -185,6 +186,13 @@ fun Waiting(width: Dp, height: Dp, modifier: Modifier = Modifier) {
     val glow by rememberInfiniteTransition(label = "waiting")
         .animateFloat(.45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "glow")
     Box(modifier.width(width).height(height).graphicsLayer { alpha = glow }.clip(RoundedCornerShape(height / 3)).background(Ink.line))
+}
+
+/** Turns round and round, for as long as something is loading. */
+@Composable
+fun Modifier.turning(): Modifier {
+    val turn by rememberInfiniteTransition(label = "turning").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn")
+    return graphicsLayer { rotationZ = turn }
 }
 
 @Composable
