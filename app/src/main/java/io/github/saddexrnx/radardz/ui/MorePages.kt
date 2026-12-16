@@ -93,7 +93,7 @@ fun MapSheet(state: RadarState, s: Strings, onLook: (MapLook) -> Unit, onToggle:
     Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
         Choice(s.t("Simple", "Simple", "بسيطة"), state.look == MapLook.DARK, Modifier.weight(1f)) { onLook(MapLook.DARK) }
         Choice(s.t("Streets", "Rues", "شوارع"), state.look == MapLook.LIGHT, Modifier.weight(1f)) { onLook(MapLook.LIGHT) }
-        Choice(s.t("Space", "Espace", "الفضاء"), state.look == MapLook.SPACE, Modifier.weight(1f)) { onLook(MapLook.SPACE) }
+        Choice(s.t("Satellite", "Satellite", "قمر صناعي"), state.look == MapLook.SPACE, Modifier.weight(1f)) { onLook(MapLook.SPACE) }
     }
     if (state.look == MapLook.SPACE) Note(
         s.t(
@@ -107,7 +107,7 @@ fun MapSheet(state: RadarState, s: Strings, onLook: (MapLook) -> Unit, onToggle:
     Toggle(Sign.FLAME, Ink.ember, s.t("Fires", "Feux", "الحرائق"), Layer.FIRES, state, onToggle)
     Toggle(Sign.WIND, Ink.gold, s.t("Weather", "Météo", "الطقس"), Layer.WEATHER, state, onToggle)
     Toggle(Sign.QUAKE, Ink.violet, s.t("Earthquakes", "Séismes", "الزلازل"), Layer.QUAKES, state, onToggle)
-    Toggle(Sign.PIN, Ink.green, s.t("Reports from people", "Signalements des gens", "بلاغات الناس"), Layer.REPORTS, state, onToggle)
+    Toggle(Sign.PIN, Ink.green, s.t("Reports from people", "Signalements des habitants", "بلاغات الناس"), Layer.REPORTS, state, onToggle)
     Toggle(Sign.FACTORY, Tone(Ink.palette.usual, Ink.card), s.t("Gas flares and factories", "Torchères et usines", "شعلات الغاز والمصانع"), Layer.HEAT, state, onToggle)
     Heading(s.t("Age of a fire", "Âge d'un feu", "عمر الحريق"), Modifier.padding(top = 16.dp, bottom = 8.dp))
     Legend(Ink.ember.on, s.t("Less than 6 hours", "Moins de 6 h", "أقل من 6 ساعات"))
@@ -149,7 +149,7 @@ fun SettingsPage(state: RadarState, s: Strings, onBack: () -> Unit, onLanguage: 
         }
         Heading(s.t("Look", "Apparence", "المظهر"), Modifier.padding(top = 20.dp, bottom = 12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Choice(s.t("Like the phone", "Comme le téléphone", "مثل الهاتف"), state.shade == Shade.AUTO) { onShade(Shade.AUTO) }
+            Choice(s.t("Automatic", "Automatique", "تلقائي"), state.shade == Shade.AUTO) { onShade(Shade.AUTO) }
             Choice(s.t("Dark", "Sombre", "داكن"), state.shade == Shade.DARK) { onShade(Shade.DARK) }
             Choice(s.t("Light", "Clair", "فاتح"), state.shade == Shade.LIGHT) { onShade(Shade.LIGHT) }
         }
@@ -159,7 +159,7 @@ fun SettingsPage(state: RadarState, s: Strings, onBack: () -> Unit, onLanguage: 
         s.aboutText.forEach { Note(it, Modifier.padding(top = 10.dp)) }
     }
     Card {
-        Heading(s.t("How signs are chosen", "Comment les signes sont choisis", "كيف تُختار العلامات"))
+        Heading(s.t("When a sign appears", "Quand un signe apparaît", "متى تظهر العلامات؟"))
         Note(
             s.t(
                 "Weather signs appear from 40° heat, 70 km/h gusts, 25 mm of rain in a day or 400 µg/m³ of dust. They count as strong from 45°, 90 km/h, 50 mm or 1000 µg/m³. Fire risk is a simple estimate from heat, dryness and wind. None of this is an official warning.",

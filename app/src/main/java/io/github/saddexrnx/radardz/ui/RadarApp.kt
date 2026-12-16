@@ -204,7 +204,7 @@ fun RadarApp(model: RadarViewModel) {
                             SignIcon(Sign.SEARCH, 21.dp, Ink.soft)
                         }
                     }
-                    RoundButton(Sign.LAYERS, s.t("Map style and layers", "Style et couches", "نمط الخريطة والطبقات")) { layers = true }
+                    RoundButton(Sign.LAYERS, s.t("Map style and filters", "Apparence et filtres", "شكل الخريطة وما يظهر عليها")) { layers = true }
                 }
                 AnimatedVisibility(
                     selected == null && sheet.bottomSheetState.targetValue != SheetValue.Expanded,
@@ -363,7 +363,7 @@ private fun PlacePicker(state: io.github.saddexrnx.radardz.RadarState, s: String
         Text(s.t("Move the map under the pin", "Déplacez la carte sous le repère", "حرّك الخريطة تحت الدبوس"), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuietButton(s.t("Cancel", "Annuler", "إلغاء"), modifier = Modifier.weight(1f), onClick = onCancel)
-            MainButton(s.t("It's here", "C'est ici", "هنا"), Sign.CHECK, Modifier.weight(1.4f)) { onDone(camera.target) }
+            MainButton(s.t("It's here", "C'est ici", "هذا هو المكان"), Sign.CHECK, Modifier.weight(1.4f)) { onDone(camera.target) }
         }
     }
 }

@@ -93,7 +93,7 @@ fun ReportPage(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PageTitle(
                     s.t("What is happening?", "Que se passe-t-il ?", "ماذا يحدث؟"),
-                    s.t("Everyone will see it. No account, no name.", "Tout le monde le verra. Sans compte ni nom.", "سيراه الجميع. بلا حساب ولا اسم."),
+                    s.t("Everyone will see it. No account, no name.", "Visible par tous. Pas de compte, votre nom n'apparaît pas.", "سيراه الجميع، من دون حساب ولا ذكر لاسمك."),
                     Modifier.weight(1f),
                 )
                 RoundButton(Sign.CLOSE, s.close, floating = false, size = 46.dp, onClick = onClose)
@@ -118,17 +118,17 @@ fun ReportPage(
                 }
             }
             if (kind == ReportKind.FIRE || kind == ReportKind.ACCIDENT || kind == ReportKind.FLOOD) {
-                MainButton(s.t("Someone in danger? Call first", "Quelqu'un en danger ? Appelez d'abord", "هل هناك خطر؟ اتصل أولًا"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber, onClick = onEmergency)
+                MainButton(s.t("Someone in danger? Call first", "Quelqu'un en danger ? Appelez d'abord", "هناك شخص في خطر؟ اتصل أولًا"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber, onClick = onEmergency)
             }
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SignIcon(Sign.PIN, 26.dp, Ink.ember.on)
                     Column(Modifier.weight(1f)) {
-                        Text(place?.capital() ?: s.t("Where is it?", "Où est-ce ?", "أين؟"), style = MaterialTheme.typography.titleMedium)
+                        Text(place?.capital() ?: s.t("Where is it?", "Où ça se passe ?", "أين يحدث هذا؟"), style = MaterialTheme.typography.titleMedium)
                         Note(
-                            if (me != null) s.t("Your position, shown to about 100 m", "Votre position, à environ 100 m près", "موقعك بدقة 100 م تقريبًا")
-                            else if (at != null) s.t("Place on the map", "Lieu sur la carte", "مكان على الخريطة")
-                            else s.t("Choose the place to share your report.", "Choisissez le lieu pour partager.", "اختر المكان لمشاركة بلاغك."),
+                            if (me != null) s.t("Your position, shown to about 100 m", "Votre position, affichée à 100 m près", "موقعك، ويظهر للناس بدقة 100 م تقريبًا")
+                            else if (at != null) s.t("Place on the map", "Lieu choisi sur la carte", "المكان الذي اخترته على الخريطة")
+                            else s.t("Choose the place to share your report.", "Indiquez d'abord le lieu.", "حدّد المكان أولًا."),
                         )
                     }
                 }
@@ -138,12 +138,12 @@ fun ReportPage(
                 }
                 if (draft.here) locationProblem(state, s)?.let { Note(it, Modifier.padding(top = 10.dp), Ink.gold.on) }
             }
-            Field(draft.text, s.t("Add a detail, if you want", "Ajoutez un détail si vous voulez", "أضف تفصيلًا إن أردت"), { draft.text = it.take(300) }, lines = 3)
+            Field(draft.text, s.t("Add a detail, if you want", "Ajoutez un détail (facultatif)", "أضف تفاصيل إن أردت"), { draft.text = it.take(300) }, lines = 3)
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
             state.refusal?.let { Note(s.refusal(it), color = Ink.ember.on) }
             MainButton(
-                if (state.sending) s.t("Sending", "Envoi en cours", "جارٍ الإرسال") else s.t("Share with everyone", "Partager avec tous", "شارك مع الجميع"),
+                if (state.sending) s.t("Sending", "Envoi en cours", "جارٍ الإرسال") else s.t("Share with everyone", "Publier pour tous", "انشر للجميع"),
                 Sign.CHECK, Modifier.fillMaxWidth(), enabled = kind != null && at != null && !state.sending,
             ) { if (kind != null && at != null) onSend(kind, draft.text.trim(), at) }
         }

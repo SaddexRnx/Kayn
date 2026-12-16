@@ -91,7 +91,7 @@ fun HomeSheet(
             more(list.size - few, "quakes", s) { onFocus(Layer.QUAKES) }
         }
         if (focus == Layer.REPORTS || focus == null && state.reports.isNotEmpty()) {
-            section("reports", s.t("Reported by people", "Signalé par les gens", "بلّغ عنه الناس"), if (state.reports.isEmpty()) s.t("Nothing reported right now. Use the + button to be the first.", "Aucun signalement pour l'instant. Le bouton + permet d'en faire un.", "لا بلاغات حاليًا. استعمل زر + للتبليغ.") else null)
+            section("reports", s.t("Reported by people", "Signalé par les habitants", "بلاغات الناس"), if (state.reports.isEmpty()) s.t("Nothing reported right now. Use the + button to be the first.", "Rien de signalé pour l'instant. Appuyez sur + pour être le premier.", "لا توجد بلاغات الآن. اضغط على + لتكون أول من يبلّغ.") else null)
             items(state.reports.take(few), { "r${it.id}" }) { ReportRow(it, state, s) { onSelect(Pick.Mine(it)) } }
             more(state.reports.size - few, "reports", s) { onFocus(Layer.REPORTS) }
         }
@@ -112,11 +112,11 @@ private fun Head(state: RadarState, s: Strings, onUpdate: () -> Unit) {
                     val at = shortClock(context, seen, state.now, s)
                     Note(
                         if (state.fires.isEmpty()) s.satelliteDataUntil(at)
-                        else s.t("Seen by satellite, last at $at. Not checked on the ground.", "Vus par satellite, dernier à $at. Non vérifiés sur place.", "رصدتها الأقمار الصناعية، آخرها $at. لم تُؤكد ميدانيًا."),
+                        else s.t("Seen by satellite, last at $at. Not checked on the ground.", "Vus par satellite, dernier passage à $at. Personne n'a vérifié sur place.", "رصدتها الأقمار الصناعية، وآخر رصد $at. لم يتحقق منها أحد في الميدان."),
                     )
                 }
                 state.loading -> Waiting(210.dp, 15.dp, Modifier.padding(vertical = 3.dp))
-                else -> Note(s.t("NASA hasn't answered yet.", "La NASA n'a pas encore répondu.", "لم تُجب ناسا بعد."))
+                else -> Note(s.t("NASA hasn't answered yet.", "Les données de la NASA ne sont pas encore arrivées.", "لم تصل بيانات ناسا بعد."))
             }
         }
         Press(onUpdate, Modifier.size(46.dp), RoundedCornerShape(23.dp), Ink.card, label = s.update, enabled = !state.loading) {
@@ -152,7 +152,7 @@ private fun LazyListScope.section(key: String, title: String, note: String?) = i
 private fun LazyListScope.more(hidden: Int, key: String, s: Strings, onClick: () -> Unit) {
     if (hidden > 0) item("m$key") {
         Box(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            QuietButton(s.t("Show $hidden more", "Afficher $hidden de plus", "عرض $hidden أخرى"), modifier = Modifier.fillMaxWidth(), onClick = onClick)
+            QuietButton(s.t("Show $hidden more", "Voir les $hidden autres", "عرض البقية ($hidden)"), modifier = Modifier.fillMaxWidth(), onClick = onClick)
         }
     }
 }
