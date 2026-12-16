@@ -39,50 +39,10 @@ object Mercator {
     }
 }
 
-/**
- * The part of the map on screen. [unit] is how many pixels one world unit takes, so labels stay
- * readable on dense displays. Every change returns a new view, which keeps the gestures testable.
- */
-data class MapView(
-    val center: LatLng,
-    val zoom: Double,
-    val width: Double,
-    val height: Double,
-    val unit: Double = 1.0,
-) {
-    fun toScreen(p: LatLng): WorldPoint {
-        val c = Mercator.toWorld(center, zoom)
-        val w = Mercator.toWorld(p, zoom)
-        return WorldPoint((w.x - c.x) * unit + width / 2, (w.y - c.y) * unit + height / 2)
-    }
-
-    fun toLatLng(x: Double, y: Double): LatLng {
-        val c = Mercator.toWorld(center, zoom)
-        return Mercator.toLatLng(
-            WorldPoint(c.x + (x - width / 2) / unit, c.y + (y - height / 2) / unit),
-            zoom,
-        )
-    }
-
-    /** The finger moved by (dx, dy): the ground under it moves the same way. */
-    fun pan(dx: Double, dy: Double): MapView =
-        copy(center = limit(toLatLng(width / 2 - dx, height / 2 - dy)))
-
-    /** Zooms so that the place under (x, y) stays under (x, y). */
-    fun zoomBy(factor: Double, x: Double = width / 2, y: Double = height / 2): MapView {
-        val next = (zoom + ln(factor) / ln(2.0)).coerceIn(MIN_ZOOM, MAX_ZOOM)
-        val anchor = toLatLng(x, y)
-        val moved = copy(zoom = next)
-        val now = moved.toScreen(anchor)
-        return moved.pan(x - now.x, y - now.y)
-    }
-
-    private fun limit(p: LatLng) = LatLng(p.lat.coerceIn(17.0, 39.0), p.lng.coerceIn(-11.0, 14.0))
-
-    companion object {
-        const val MIN_ZOOM = 3.5
-        const val MAX_ZOOM = 17.0
-    }
+/** The place [dy] units further down the screen than [p]. Keeps a point clear of the panels. */
+fun below(p: LatLng, zoom: Double, dy: Double): LatLng {
+    val w = Mercator.toWorld(p, zoom)
+    return Mercator.toLatLng(WorldPoint(w.x, w.y + dy), zoom)
 }
 
 fun distanceKm(a: LatLng, b: LatLng): Double {

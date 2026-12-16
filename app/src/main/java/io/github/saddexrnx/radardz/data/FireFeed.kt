@@ -32,7 +32,7 @@ data class FireData(
  * NASA FIRMS, the source of the satellite detections. With a free MAP_KEY it asks only for Algeria
  * (a few kilobytes). Without one it reads the public files, which cover half of Africa (about 10 MB).
  */
-class FireFeed(private val context: Context) {
+class FireFeed(private val context: Context, private val settings: Settings) {
     private class Source(val name: String, val api: String, val file: String)
 
     private val sources = listOf(
@@ -40,7 +40,7 @@ class FireFeed(private val context: Context) {
         Source("NOAA-20", "VIIRS_NOAA20_NRT", "noaa-20-viirs-c2/csv/J1_VIIRS_C2"),
         Source("Suomi NPP", "VIIRS_SNPP_NRT", "suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2"),
     )
-    private val key = BuildConfig.FIRMS_MAP_KEY
+    private val key get() = settings.nasaKey
     private val saved = File(context.filesDir, "fires.csv")
     private val prefs = context.getSharedPreferences("feed", Context.MODE_PRIVATE)
 
@@ -85,6 +85,7 @@ class FireFeed(private val context: Context) {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("${source.name}: HTTP ${response.code}")
             val body = response.body ?: throw IOException("${source.name}: empty answer")
+            // A wrong key gets an error text, which Fires.parse refuses.
             return Fires.parse(body.charStream().buffered(), keep)
         }
     }
