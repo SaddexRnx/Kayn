@@ -122,8 +122,6 @@ class Strings(
         return t("wind to the $to", "vent vers $to", "رياح نحو $to")
     }
 
-    val updating = t("Updating…", "Mise à jour…", "جارٍ التحديث…")
-
     private fun short(seconds: Long): String = when {
         seconds < 60 -> t("$seconds s", "$seconds s", "$seconds ث")
         seconds < 3600 -> t("${seconds / 60} min", "${seconds / 60} min", "${seconds / 60} د")
