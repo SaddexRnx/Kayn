@@ -21,7 +21,7 @@ $A am start -W -n $P/.MainActivity | tee -a shots/notes.txt
 shot 01-start 60
 $A dumpsys gfxinfo $P reset >/dev/null
 tap "Fires[^\"]*"; shot 02-fires; back
-tap "(Near|[0-9]+ km from) [^\"]*"; shot 03-fire 14; back
+tap "(?:Near|[0-9]+ km from) [^\"]*"; shot 03-fire 14; back
 tap "Map style and layers"; tap "Space"; back; shot 04-space 20; tap "Map style and layers"; tap "Simple"; back
 tap "My wilaya"; tap "Blida"; tap "Settings"; tap "Dark"; back; shot 05-wilaya; tap "Map"; shot 06-dark 12
 tap "New report"; tap "Water cut"; shot 07-report; tap "Close"
