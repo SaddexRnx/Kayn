@@ -47,18 +47,15 @@ enum class Danger(val icon: String) {
 
 data class Warning(val danger: Danger, val strong: Boolean)
 
-/** Forecast for today at the main town of a wilaya. */
-data class WilayaWeather(
-    val wilaya: Wilaya,
-    val temperature: Double,
-    val humidity: Int,
-    val wind: Double,
-    val maxTemperature: Double,
-    val maxGust: Double,
+/** One day of the forecast. */
+data class Day(
+    val date: String,
+    val max: Double,
+    val min: Double,
+    val driest: Int,
+    val gust: Double,
     val rain: Double,
     val code: Int,
-    /** Desert dust in µg/m³, null when the service didn't say. */
-    val dust: Double?,
 ) {
     /** Simple written limits, shown in the app. These are not the official warnings of Météo Algérie. */
     val warnings: List<Warning> = buildList {
@@ -66,38 +63,109 @@ data class WilayaWeather(
             if (value >= watch) add(Warning(danger, value >= strong))
         }
         // The "30-30-30" rule that fire services use: hot, dry and windy at once.
-        if (temperature >= 30 && humidity <= 30 && wind >= 30) add(Warning(Danger.FIRE_WEATHER, true))
-        limit(Danger.HEAT, maxTemperature, 40.0, 45.0)
-        limit(Danger.WIND, maxGust, 70.0, 90.0)
+        if (max >= 30 && driest <= 30 && gust >= 50) add(Warning(Danger.FIRE_WEATHER, true))
+        limit(Danger.HEAT, max, 40.0, 45.0)
+        limit(Danger.WIND, gust, 70.0, 90.0)
         limit(Danger.RAIN, rain, 25.0, 50.0)
         if (code >= 95) add(Warning(Danger.STORM, code >= 96))
         if (code in 71..77 || code in 85..86) add(Warning(Danger.SNOW, code == 75 || code == 86))
-        limit(Danger.DUST, dust ?: 0.0, 400.0, 1000.0)
+    }
+
+    /** 1 (low) to 5 (extreme), from heat, dryness and wind. A wet day is always low. */
+    val fireRisk: Int = if (rain >= 1) 1 else {
+        fun steps(value: Double, vararg limits: Int) = limits.count { value >= it }
+        val score = steps(max, 25, 30, 35, 40) + steps(100.0 - driest, 60, 70, 80) + steps(gust, 40, 60)
+        when (score) { in 0..2 -> 1; in 3..4 -> 2; in 5..6 -> 3; 7 -> 4; else -> 5 }
     }
 }
 
+/** Now and the next days at the main town of a wilaya. [days] starts with today. */
+data class WilayaWeather(
+    val wilaya: Wilaya,
+    val temperature: Double,
+    val humidity: Int,
+    val wind: Double,
+    /** Where the wind comes from, in degrees. */
+    val windFrom: Double?,
+    val days: List<Day>,
+    /** Desert dust in µg/m³, null when the service didn't say. */
+    val dust: Double?,
+) {
+    val today: Day get() = days.first()
+    val tomorrow: Day? get() = days.getOrNull(1)
+    val warnings: List<Warning> = days.first().warnings +
+        listOfNotNull(dust?.takeIf { it >= 400 }?.let { Warning(Danger.DUST, it >= 1000) })
+
+    /** South of the Atlas there is too little to burn for a forest fire forecast to mean anything. */
+    val hasForest: Boolean get() = wilaya.at.lat > 34.6
+}
+
 object Weather {
-    /** The service answers in the order of the question, one entry for each wilaya. */
-    fun parse(weather: String, air: String?, wilayas: List<Wilaya>): List<WilayaWeather> {
-        // For a single place the service sends the object itself, not a list.
-        fun array(text: String) = JSONArray(if (text.trimStart().startsWith("{")) "[$text]" else text)
-        val list = array(weather)
+    /** The service answers in the order of the question, one entry for each wilaya. [today] is the date in Algiers. */
+    fun parse(list: JSONArray, air: JSONArray?, wilayas: List<Wilaya>, today: String): List<WilayaWeather> {
         require(list.length() == wilayas.size) { "Expected ${wilayas.size} places, got ${list.length()}" }
-        val dust = air?.let { runCatching { array(it) }.getOrNull() }?.takeIf { it.length() == wilayas.size }
-        return wilayas.mapIndexed { i, w ->
+        val dust = air?.takeIf { it.length() == wilayas.size }
+        return wilayas.mapIndexedNotNull { i, w ->
             val now = list.getJSONObject(i).getJSONObject("current")
-            val day = list.getJSONObject(i).getJSONObject("daily")
-            fun today(name: String) = day.getJSONArray(name).optDouble(0, 0.0)
+            val daily = list.getJSONObject(i).getJSONObject("daily")
+            val dates = daily.getJSONArray("time")
+            fun value(name: String, n: Int) = daily.optJSONArray(name)?.optDouble(n, 0.0) ?: 0.0
+            // An old answer still holds good days. Those that are over are left out.
+            val days = (0 until dates.length()).filter { dates.getString(it) >= today }.map {
+                Day(
+                    dates.getString(it), value("temperature_2m_max", it), value("temperature_2m_min", it),
+                    value("relative_humidity_2m_min", it).toInt(), value("wind_gusts_10m_max", it),
+                    value("precipitation_sum", it), value("weather_code", it).toInt(),
+                )
+            }
+            if (days.isEmpty()) return@mapIndexedNotNull null
             WilayaWeather(
                 wilaya = w,
                 temperature = now.getDouble("temperature_2m"),
                 humidity = now.optInt("relative_humidity_2m"),
                 wind = now.optDouble("wind_speed_10m", 0.0),
-                maxTemperature = today("temperature_2m_max"),
-                maxGust = today("wind_gusts_10m_max"),
-                rain = today("precipitation_sum"),
-                code = day.getJSONArray("weather_code").optInt(0),
+                windFrom = now.optDouble("wind_direction_10m").takeIf { !it.isNaN() },
+                days = days,
                 dust = dust?.optJSONObject(i)?.optJSONObject("current")?.optDouble("dust")?.takeIf { !it.isNaN() },
+            )
+        }
+    }
+}
+
+/** What one satellite gave. [newest] is null when it sent nothing. */
+data class SatelliteStatus(val name: String, val newest: Long?)
+
+/** Everything the server knows. A part that is null has never been loaded, which isn't the same as "none". */
+data class Snapshot(
+    val detections: List<Detection>,
+    /** When NASA last answered the server, null when it never did. */
+    val firesAt: Long?,
+    val satellites: List<SatelliteStatus>,
+    val quakes: List<Quake>?,
+    val weather: List<WilayaWeather>?,
+) {
+    companion object {
+        private const val DAY = 86_400_000L
+
+        fun parse(text: String, wilayas: List<Wilaya>, now: Long, keep: (LatLng) -> Boolean): Snapshot {
+            val doc = JSONObject(text)
+            val fires = doc.optJSONObject("fires") ?: JSONObject()
+            val names = fires.keys().asSequence().toList()
+            val found = names.map { name ->
+                runCatching { Fires.parse(fires.getJSONObject(name).getString("data").reader().buffered(), keep) }.getOrDefault(emptyList())
+            }
+            fun <T> part(name: String, read: (JSONObject) -> T): T? =
+                doc.optJSONObject(name)?.let { p -> runCatching { read(p) }.getOrNull() }
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+                .apply { timeZone = TimeZone.getTimeZone("Africa/Algiers") }.format(java.util.Date(now))
+            return Snapshot(
+                detections = found.flatten().filter { it.time >= now - DAY },
+                firesAt = names.maxOfOrNull { fires.getJSONObject(it).optLong("at") },
+                satellites = names.zip(found) { name, list -> SatelliteStatus(name, list.maxOfOrNull { it.time }) },
+                quakes = part("quakes") { p -> Quakes.parse(p.getJSONObject("data").toString()).filter { it.time >= now - 7 * DAY } },
+                weather = part("weather") { p ->
+                    Weather.parse(p.getJSONArray("data"), doc.optJSONObject("air")?.optJSONArray("data"), wilayas, today)
+                }?.takeIf { it.isNotEmpty() },
             )
         }
     }
@@ -111,8 +179,8 @@ sealed interface Alert {
         override val key = "fire:%.2f,%.2f:%d".format(Locale.ROOT, spot.spot.at.lat, spot.spot.at.lng, day)
     }
     data class Tremor(val quake: PlacedQuake) : Alert { override val key = "quake:${quake.quake.id}" }
-    data class Sky(val weather: WilayaWeather, val warning: Warning, val day: Long) : Alert {
-        override val key = "sky:${weather.wilaya.code}:${warning.danger}:$day"
+    data class Sky(val weather: WilayaWeather, val warning: Warning, val date: String, val tomorrow: Boolean) : Alert {
+        override val key = "sky:${weather.wilaya.code}:${warning.danger}:$date"
     }
 }
 
@@ -132,7 +200,10 @@ object Alerts {
             .filter { val q = it.quake; q.magnitude >= 5.5 || (q.magnitude >= 3.0 && distanceKm(q.at, home.at) <= QUAKE_KM) }
             .forEach { add(Alert.Tremor(it)) }
         weather.filter { it.wilaya.code == home.code }
-            .forEach { w -> w.warnings.forEach { add(Alert.Sky(w, it, now / DAY)) } }
+            .forEach { w ->
+                w.warnings.forEach { add(Alert.Sky(w, it, w.today.date, tomorrow = false)) }
+                w.tomorrow?.let { d -> d.warnings.filter { it.strong }.forEach { add(Alert.Sky(w, it, d.date, tomorrow = true)) } }
+            }
     }.distinctBy { it.key }
 }
 

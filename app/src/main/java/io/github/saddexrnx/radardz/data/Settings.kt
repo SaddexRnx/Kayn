@@ -1,14 +1,15 @@
 package io.github.saddexrnx.radardz.data
 
 import android.content.Context
-import io.github.saddexrnx.radardz.BuildConfig
 import io.github.saddexrnx.radardz.core.Report
 import io.github.saddexrnx.radardz.ui.Language
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** DARK is the simple map, which follows the light or dark look of the app. */
 enum class MapLook { DARK, LIGHT, SPACE }
+enum class Shade { AUTO, DARK, LIGHT }
 enum class Layer { FIRES, QUAKES, WEATHER, HEAT, REPORTS }
 
 /** One line of the alert history. */
@@ -30,6 +31,10 @@ class Settings(context: Context) {
         get() = choice("look", MapLook.entries) ?: MapLook.DARK
         set(v) = put("look", v.name)
 
+    var shade: Shade
+        get() = choice("shade", Shade.entries) ?: Shade.AUTO
+        set(v) = put("shade", v.name)
+
     var layers: Set<Layer>
         get() = prefs.getString("layers", null)?.split(',')
             ?.mapNotNull { name -> Layer.entries.find { it.name == name } }?.toSet() ?: Layer.entries.toSet()
@@ -43,11 +48,6 @@ class Settings(context: Context) {
     var alerts: Boolean
         get() = prefs.getBoolean("alerts", false)
         set(v) = prefs.edit().putBoolean("alerts", v).apply()
-
-    var ownNasaKey: String
-        get() = prefs.getString("nasaKey", "").orEmpty()
-        set(v) = put("nasaKey", v.trim())
-    val nasaKey: String get() = ownNasaKey.ifEmpty { BuildConfig.FIRMS_MAP_KEY }
 
     var reports: List<Report>
         get() = Report.read(prefs.getString("reports", "[]").orEmpty())
@@ -70,6 +70,4 @@ class Settings(context: Context) {
     private fun put(name: String, value: String) = prefs.edit().putString(name, value).apply()
     private fun <E : Enum<E>> choice(name: String, all: List<E>): E? =
         prefs.getString(name, null)?.let { v -> all.find { it.name == v } }
-
-    companion object { val KEY = Regex("[0-9a-fA-F]{32}") }
 }

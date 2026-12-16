@@ -26,44 +26,32 @@ import io.github.saddexrnx.radardz.core.Alert
 import io.github.saddexrnx.radardz.core.Alerts
 import io.github.saddexrnx.radardz.ui.Strings
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 
 /** Looks every hour, also when the app is closed, for news in the user's wilaya. */
 class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = coroutineScope {
+    override suspend fun doWork(): Result {
         val settings = Settings(applicationContext)
-        if (!settings.alerts) return@coroutineScope Result.success()
+        if (!settings.alerts) return Result.success()
         val ground = Ground.load(applicationContext)
-        val home = ground.places.wilayas.find { it.code == settings.home } ?: return@coroutineScope Result.success()
-        val fireFeed = FireFeed(applicationContext, settings)
-        val live = LiveFeed(applicationContext)
-
-        val fires = async {
-            val last = fireFeed.last()
-            val fresh = last != null && System.currentTimeMillis() - last.checkedAt < 50 * 60_000
-            // Without a key an update is heavy: never spend mobile data on it in the background.
-            if (fresh || (!fireFeed.isLight && fireFeed.isMetered())) last
-            else runCatching { fireFeed.load(ground.border::contains) }.getOrDefault(last)
-        }
-        val quakes = async { runCatching { live.quakes().value }.getOrDefault(emptyList()) }
-        val weather = async { runCatching { live.weather(listOf(home)).value }.getOrDefault(emptyList()) }
+        val home = ground.places.wilayas.find { it.code == settings.home } ?: return Result.success()
+        val feed = LiveFeed(applicationContext, ground)
+        val fresh = runCatching { feed.load() }.getOrNull() ?: return Result.success()
 
         val now = System.currentTimeMillis()
         val alerts = Alerts.pick(
-            home, ground.place(fires.await()?.detections.orEmpty()), ground.placeQuakes(quakes.await()), weather.await(), now,
+            home, ground.place(fresh.detections), ground.placeQuakes(fresh.quakes.orEmpty()), fresh.weather.orEmpty(), now,
         )
         val known = settings.alerted.toSet()
-        val fresh = alerts.filter { it.key !in known }
-        if (fresh.isNotEmpty()) {
+        val news = alerts.filter { it.key !in known }
+        if (news.isNotEmpty()) {
             val s = Strings.of(settings.language)
-            val notices = fresh.groupBy { it::class }.values.map { notice(it, s, now) }
-            settings.alerted = settings.alerted + fresh.map { it.key }
+            val notices = news.groupBy { if (it is Alert.Sky && it.tomorrow) "tomorrow" else it::class }.values.map { notice(it, s, now) }
+            settings.alerted = settings.alerted + news.map { it.key }
             settings.notices = notices + settings.notices
             notices.forEach { show(it, s) }
         }
-        Result.success()
+        return Result.success()
     }
 
     /** Many fires at once make one notification, not ten. */
@@ -73,10 +61,10 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             alerts.filterIsInstance<Alert.Fire>().take(4).joinToString("\n") { s.place(it.spot.near) } + "\n" + s.unconfirmed, now,
         )
         is Alert.Tremor -> alerts.filterIsInstance<Alert.Tremor>().maxBy { it.quake.quake.magnitude }.quake.let {
-            Notice("〰️", s.quake(it.quake.magnitude), "${s.place(it.near)}, ${s.ago(it.quake.time, now)}", now)
+            Notice("🌍", s.quake(it.quake.magnitude), "${s.place(it.near)}, ${s.ago(it.quake.time, now)}", now)
         }
         is Alert.Sky -> alerts.filterIsInstance<Alert.Sky>().let { list ->
-            Notice(first.warning.danger.icon, list.joinToString(", ") { s.danger(it.warning.danger) }, s.forecastFor(s.wilaya(first.weather.wilaya)), now)
+            Notice(first.warning.danger.icon, list.joinToString(", ") { s.danger(it.warning.danger) }, s.forecastFor(s.wilaya(first.weather.wilaya), first.tomorrow), now)
         }
     }
 

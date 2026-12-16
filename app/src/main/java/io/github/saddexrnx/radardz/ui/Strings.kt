@@ -106,8 +106,34 @@ class Strings(
         val m = "%.1f".format(Locale.ROOT, magnitude)
         return t("Earthquake $m", "Séisme $m", "زلزال $m")
     }
-    fun forecastFor(place: String) =
-        t("Forecast for today in $place", "Prévision du jour à $place", "توقعات اليوم في $place")
+    fun forecastFor(place: String, tomorrow: Boolean = false) =
+        if (tomorrow) t("Forecast for tomorrow in $place", "Prévision de demain à $place", "توقعات الغد في $place")
+        else t("Forecast for today in $place", "Prévision du jour à $place", "توقعات اليوم في $place")
+
+    /** "to the east": where a wind coming [from] these degrees blows. */
+    fun windTo(from: Double): String {
+        val names = when (language) {
+            Language.ENGLISH -> listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+            Language.FRENCH -> listOf("le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest")
+            Language.ARABIC -> listOf("الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي")
+        }
+        val to = names[((from + 180 + 22.5) % 360 / 45).toInt()]
+        return t("wind to the $to", "vent vers $to", "رياح نحو $to")
+    }
+
+    /** Short names that fit under a sign. */
+    fun reportShort(k: ReportKind): String = when (k) {
+        ReportKind.ROAD -> t("Road", "Route", "طريق")
+        ReportKind.ACCIDENT -> t("Accident", "Accident", "حادث")
+        ReportKind.WATER -> t("Water cut", "Eau", "ماء")
+        ReportKind.ELECTRICITY -> t("Power cut", "Courant", "كهرباء")
+        ReportKind.FUEL -> t("Fuel", "Carburant", "وقود")
+        ReportKind.PRODUCT -> t("Shortage", "Pénurie", "ندرة")
+        ReportKind.PRICE -> t("Prices", "Prix", "أسعار")
+        ReportKind.INFRASTRUCTURE -> t("Damage", "Dégâts", "أضرار")
+        ReportKind.WEATHER -> t("Weather", "Météo", "طقس")
+        else -> report(k)
+    }
 
     fun danger(d: Danger): String = when (d) {
         Danger.HEAT -> t("Heat", "Forte chaleur", "حر شديد")
@@ -180,7 +206,7 @@ class Strings(
             update = "Update",
             updateHeavy = "Update (about 10 MB)",
             updating = "Getting NASA data",
-            noNetwork = "Couldn't reach NASA. Check your connection.",
+            noNetwork = "No connection. Showing the last data.",
             neverLoaded = "No satellite data yet",
             lastHours = { "Last $it h" },
             possibleFires = { if (it == 1) "1 possible fire" else "$it possible fires" },

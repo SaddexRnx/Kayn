@@ -109,26 +109,61 @@ class CoreTest {
         assertTrue(Quakes.parse("").isEmpty())
     }
 
-    private fun day(temp: Double = 20.0, humidity: Int = 50, wind: Double = 10.0, max: Double = 22.0, gust: Double = 20.0, rain: Double = 0.0, code: Int = 1, dust: Double? = 20.0) =
-        WilayaWeather(w16, temp, humidity, wind, max, gust, rain, code, dust)
+    private fun day(max: Double = 22.0, driest: Int = 50, gust: Double = 20.0, rain: Double = 0.0, code: Int = 1, date: String = "2026-12-15") =
+        Day(date, max, 10.0, driest, gust, rain, code)
+    private fun sky(vararg days: Day, dust: Double? = 20.0) = WilayaWeather(w16, 20.0, 50, 10.0, 270.0, days.toList(), dust)
 
-    @Test fun `weather goes to the right wilaya and missing dust is not zero`() {
-        val one = """{"current":{"temperature_2m":12.5,"relative_humidity_2m":80,"wind_speed_10m":9.1},"daily":{"temperature_2m_max":[15.0],"wind_gusts_10m_max":[31.0],"precipitation_sum":[2.5],"weather_code":[61]}}"""
-        val two = one.replace("12.5", "30.0")
-        val list = Weather.parse("[$one,$two]", """[{"current":{"dust":512.0}},{"current":{"dust":null}}]""", places.wilayas.take(2))
-        assertEquals(1, list[0].wilaya.code)
-        assertEquals(512.0, list[0].dust!!, 0.0)
-        assertEquals(30.0, list[1].temperature, 0.0)
-        assertNull(list[1].dust)
+    private val snapshotTime = 1797296040000 // 2026-12-15 00:54 UTC, 01:54 in Algiers
+
+    private fun answer(vararg parts: String) = "{\"v\":1,${parts.joinToString(",")}}"
+    private fun place(temperature: Double) =
+        """{"current":{"temperature_2m":$temperature,"relative_humidity_2m":80,"wind_speed_10m":9.1,"wind_direction_10m":180},"daily":{"time":["2026-12-14","2026-12-15","2026-12-16"],"temperature_2m_max":[1.0,15.0,16.0],"temperature_2m_min":[0,5,6],"relative_humidity_2m_min":[10,40,50],"wind_gusts_10m_max":[99,31.0,20],"precipitation_sum":[99,2.5,60],"weather_code":[99,61,63]}}"""
+
+    @Test fun `the server's answer is read in one go`() {
+        val two = places.wilayas.take(2)
+        val fire = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight\n"
+        val s = Snapshot.parse(
+            answer(
+                """"fires":{"NOAA-20":{"at":5,"data":${org.json.JSONObject.quote(fire + "36.5,3.1,330,0.4,0.4,2026-12-15,0040,N20,VIIRS,n,2.0NRT,290,4.5,N\n36.5,3.1,330,0.4,0.4,2026-12-12,0040,N20,VIIRS,n,2.0NRT,290,4.5,N")}},"Suomi NPP":{"at":4,"data":${org.json.JSONObject.quote(fire)}}}""",
+                """"quakes":{"at":5,"data":{"features":[]}}""",
+                """"weather":{"at":5,"data":[${place(12.5)},${place(30.0)}]}""",
+                """"air":{"at":5,"data":[{"current":{"dust":512.0}},{"current":{"dust":null}}]}""",
+            ),
+            two, snapshotTime, { true },
+        )
+        assertEquals("only the last 24 hours", 1, s.detections.size)
+        assertEquals(5L, s.firesAt)
+        assertNull(s.satellites.first { it.name == "Suomi NPP" }.newest)
+        assertEquals(0, s.quakes!!.size)
+        assertEquals(1, s.weather!![0].wilaya.code)
+        assertEquals("yesterday is left out", 15.0, s.weather!![0].today.max, 0.0)
+        assertEquals(512.0, s.weather!![0].dust!!, 0.0)
+        assertNull("missing dust isn't zero", s.weather!![1].dust)
+        assertEquals(listOf(Warning(Danger.RAIN, true)), s.weather!![1].tomorrow!!.warnings)
+    }
+
+    @Test fun `parts that never arrived are unknown, not empty`() {
+        val s = Snapshot.parse(answer("\"fires\":{}"), places.wilayas, snapshotTime) { true }
+        assertNull(s.firesAt)
+        assertNull(s.quakes)
+        assertNull(s.weather)
     }
 
     @Test fun `warnings follow the written limits`() {
-        assertTrue(day().warnings.isEmpty())
+        assertTrue(sky(day()).warnings.isEmpty())
         assertEquals(listOf(Warning(Danger.HEAT, true)), day(max = 46.0).warnings)
         assertEquals(listOf(Warning(Danger.WIND, false)), day(gust = 75.0).warnings)
-        assertEquals(listOf(Warning(Danger.DUST, true)), day(dust = 1500.0).warnings)
-        assertTrue(Warning(Danger.FIRE_WEATHER, true) in day(temp = 35.0, humidity = 20, wind = 35.0).warnings)
+        assertEquals(listOf(Warning(Danger.DUST, true)), sky(day(), dust = 1500.0).warnings)
+        assertTrue(Warning(Danger.FIRE_WEATHER, true) in day(max = 35.0, driest = 20, gust = 55.0).warnings)
         assertEquals(Danger.STORM, day(code = 95).warnings.single().danger)
+    }
+
+    @Test fun `fire risk grows with heat, dryness and wind`() {
+        assertEquals(1, day(max = 15.0, driest = 70).fireRisk)
+        assertEquals(5, day(max = 43.0, driest = 12, gust = 65.0).fireRisk)
+        assertEquals("rain", 1, day(max = 43.0, driest = 12, gust = 65.0, rain = 5.0).fireRisk)
+        val rising = listOf(day(28.0, 45), day(32.0, 35), day(36.0, 25, 45.0), day(41.0, 15, 62.0)).map { it.fireRisk }
+        assertEquals(rising.sorted(), rising)
     }
 
     @Test fun `alerts are for my wilaya, once`() {
@@ -140,11 +175,11 @@ class CoreTest {
         val alerts = Alerts.pick(
             w16, listOf(fire(36.70, 3.1), fire(22.8, 5.5)),
             listOf(quake(3.5, LatLng(36.5, 3.3)), quake(2.0, w16.at), quake(6.0, LatLng(35.0, 8.0)), quake(4.0, LatLng(23.0, 5.0))),
-            listOf(day(max = 46.0)), now,
+            listOf(sky(day(max = 46.0), day(rain = 60.0, date = "2026-12-16"), day(max = 50.0))), now,
         )
         assertEquals(1, alerts.count { it is Alert.Fire })
         assertEquals(2, alerts.count { it is Alert.Tremor })
-        assertEquals(1, alerts.count { it is Alert.Sky })
+        assertEquals("today, and tomorrow when it is strong", 2, alerts.count { it is Alert.Sky })
         assertEquals(alerts.map { it.key }, alerts.map { it.key }.distinct())
     }
 
