@@ -46,7 +46,7 @@ data class Seen(val kind: ReportKind, val at: LatLng)
 
 /** The panel for what was tapped on the map. Every number comes from a source, never from the app. */
 @Composable
-fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSee: (Seen) -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit) {
+fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSee: (Seen) -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit, onSafe: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     Column(
         Modifier.widthIn(max = 620.dp).fillMaxWidth().shadow(18.dp, shape).clip(shape).background(Ink.panel)
@@ -68,7 +68,7 @@ fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSe
                 Head(s.name(pick.place), listOf(s.useful(pick.place.kind), s.place(state.ground?.places?.nearest(pick.at))).distinct().joinToString(" · "), s, onClose)
                 PlaceDetails(pick.place, state, s)
             }
-            is Pick.Tremor -> QuakeDetails(pick, state, s, onClose)
+            is Pick.Tremor -> QuakeDetails(pick, state, s, onClose, onSafe)
             is Pick.Sky -> {
                 Head(s.wilaya(pick.weather.wilaya), s.forecastFor(s.wilaya(pick.weather.wilaya)), s, onClose)
                 Gap(16.dp)
@@ -147,7 +147,7 @@ private fun Moment(time: String, text: String, fresh: Boolean) = Row(Modifier.pa
 }
 
 @Composable
-private fun QuakeDetails(pick: Pick.Tremor, state: RadarState, s: Strings, onClose: () -> Unit) {
+private fun QuakeDetails(pick: Pick.Tremor, state: RadarState, s: Strings, onClose: () -> Unit, onSafe: () -> Unit) {
     val context = LocalContext.current
     val q = pick.quake.quake
     Head(s.quake(q.magnitude), s.place(pick.quake.near), s, onClose)
@@ -166,7 +166,7 @@ private fun QuakeDetails(pick: Pick.Tremor, state: RadarState, s: Strings, onClo
         Modifier.padding(vertical = 14.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QuietButton(s.t("I'm safe", "Je vais bien", "أنا بخير"), Sign.SHIELD, Modifier.weight(1f)) { context.shareText(safeText(state, s)) }
+        QuietButton(s.t("I'm safe", "Je vais bien", "أنا بخير"), Sign.SHIELD, Modifier.weight(1f)) { onSafe() }
         QuietButton(s.share, Sign.SHARE, Modifier.weight(1f)) {
             context.shareText("${s.quake(q.magnitude)}, ${s.place(pick.quake.near)}, ${clock(context, q.time, s)}\n${q.at.link()}")
         }

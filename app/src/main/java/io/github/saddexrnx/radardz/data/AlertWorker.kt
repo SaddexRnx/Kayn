@@ -26,6 +26,7 @@ import io.github.saddexrnx.radardz.core.Alert
 import io.github.saddexrnx.radardz.core.Alerts
 import io.github.saddexrnx.radardz.ui.Strings
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /** Looks every hour, also when the app is closed, for news in the user's wilaya. */
 class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -69,6 +70,14 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             val r = list.first()
             Notice(r.kind.icon, list.map { s.report(it.kind) }.distinct().joinToString(", "), s.confirmed(r.yes) + if (r.text.isEmpty()) "" else "\n" + r.text, now)
         }
+        is Alert.Cold -> Notice(
+            COLD_ICON, s.t("Cold night: check your heater", "Nuit froide : vérifiez le chauffage", "ليلة باردة: تفقّد المدفأة"),
+            s.t(
+                "${first.min.roundToInt()}° tonight. Keep the air vents open. Headache or dizzy? Open the windows, get everybody out and call 1021.",
+                "${first.min.roundToInt()}° cette nuit. Gardez les aérations ouvertes. Mal de tête ou vertiges ? Ouvrez les fenêtres, faites sortir tout le monde et appelez le 1021.",
+                "${first.min.roundToInt()}° هذه الليلة. اترك فتحات التهوية مفتوحة. صداع أو دوخة؟ افتح النوافذ وأخرج الجميع واتصل بـ 1021.",
+            ), now,
+        )
         is Alert.Sky -> alerts.filterIsInstance<Alert.Sky>().let { list ->
             Notice(first.warning.danger.icon, list.joinToString(", ") { s.danger(it.warning.danger) }, s.forecastFor(s.wilaya(first.weather.wilaya), first.tomorrow), now)
         }
@@ -100,6 +109,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     }
 
     companion object {
+        const val COLD_ICON = "🏠"
         private const val CHANNEL = "alerts"
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 

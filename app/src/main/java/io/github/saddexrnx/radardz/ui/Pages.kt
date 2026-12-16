@@ -254,6 +254,7 @@ fun AlertsPage(state: RadarState, s: Strings, onHome: (Wilaya) -> Unit, onAlerts
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     when {
                         n.icon == "🔥" -> SignTile(Sign.FLAME, Ink.ember)
+                        n.icon == io.github.saddexrnx.radardz.data.AlertWorker.COLD_ICON -> SignTile(Sign.HOME, Ink.gold)
                         n.icon == "🌍" -> SignTile(Sign.QUAKE, Ink.violet)
                         else -> SignTile(
                             io.github.saddexrnx.radardz.core.Danger.entries.find { it.icon == n.icon }?.sign
@@ -280,7 +281,10 @@ private fun what(s: Strings) = s.t(
 
 /** The numbers first, then help nearby, then what to do. All of it works without internet. */
 @Composable
-fun EmergencyPage(state: RadarState, s: Strings, onLocate: () -> Unit, onNear: (UsefulKind) -> Unit) {
+fun EmergencyPage(
+    state: RadarState, s: Strings, help: HelpPage?, onHelp: (HelpPage?) -> Unit, onLocate: () -> Unit, onNear: (UsefulKind) -> Unit,
+    onFamily: (List<io.github.saddexrnx.radardz.data.Contact>) -> Unit, onCard: (io.github.saddexrnx.radardz.data.MedicalCard) -> Unit,
+) {
     val context = LocalContext.current
     var guide by rememberSaveable { mutableStateOf<Guide?>(null) }
     guide?.let { open ->
@@ -288,30 +292,26 @@ fun EmergencyPage(state: RadarState, s: Strings, onLocate: () -> Unit, onNear: (
         GuidePage(open, s) { guide = null }
         return
     }
+    help?.let { open ->
+        val back = { onHelp(null) }
+        BackHandler(onBack = back)
+        when (open) {
+            HelpPage.FAMILY -> FamilyPage(state, s, onFamily, onLocate, back)
+            HelpPage.SPEAK -> SpeakPage(state, s, onLocate, back)
+            HelpPage.CARD -> CardPage(state, s, onCard, back)
+        }
+        return
+    }
     ScrollPage {
         PageTitle(s.emergency)
-        val me = state.me
-        if (me != null && state.insideAlgeria == true) {
-            val place = s.place(state.ground?.places?.nearest(me))
-            Note(s.t("You are $place. Say this first.", "Vous êtes $place. Dites-le en premier.", "أنت $place. قل هذا أولًا."), color = Ink.text)
-        } else {
-            Note(locationProblem(state, s) ?: s.emergencyNote)
-            if (state.locating != Locating.SEARCHING && state.insideAlgeria != false) {
-                QuietButton(s.t("Show where I am", "Montrer où je suis", "إظهار مكاني"), Sign.LOCATE, Modifier.fillMaxWidth(), onLocate)
-            }
-        }
+        WhereIAm(state, s, onLocate)
         Number("1021", s.civilProtection, s.civilProtectionFor, true) { context.dial("1021") }
         Number("1548", s.police, s.t("In towns", "En ville", "في المدن"), false) { context.dial("1548") }
         Number("1055", s.gendarmerie, s.t("Outside towns, main roads", "Hors des villes, grandes routes", "خارج المدن والطرق الكبرى"), false) { context.dial("1055") }
-        Press({ context.shareText(safeText(state, s)) }, Modifier.fillMaxWidth().padding(top = 4.dp), RoundedCornerShape(26.dp), Ink.green.under) {
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 17.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                SignIcon(Sign.SHIELD, 32.dp, Ink.green.on)
-                Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-                    Text(s.t("Tell my family I'm safe", "Rassurer ma famille", "طمئن عائلتك"), style = MaterialTheme.typography.titleMedium)
-                    Text(s.t("By SMS or WhatsApp", "Par SMS ou WhatsApp", "برسالة SMS أو واتساب"), style = MaterialTheme.typography.bodySmall)
-                }
-                SignIcon(Sign.NEXT, 22.dp, Ink.green.on, modifier = Modifier.turned(Sign.NEXT))
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Help(Sign.SHIELD, Ink.green, s.t("Tell my family", "Prévenir ma famille", "أخبر عائلتي")) { onHelp(HelpPage.FAMILY) }
+            Help(Sign.DEAF, Ink.green, s.t("I can't speak", "Je ne peux pas parler", "لا أستطيع الكلام")) { onHelp(HelpPage.SPEAK) }
+            Help(Sign.HOSPITAL, Ink.green, s.t("Medical card", "Fiche médicale", "بطاقتي الطبية")) { onHelp(HelpPage.CARD) }
         }
         Heading(s.t("Find near me", "Trouver près de moi", "أقرب مكان"), Modifier.padding(top = 10.dp))
         listOf(
@@ -322,12 +322,21 @@ fun EmergencyPage(state: RadarState, s: Strings, onLocate: () -> Unit, onNear: (
                 row.forEach { k -> Help(k.sign, k.tone(), s.useful(k, many = true)) { onNear(k) } }
             }
         }
+        Heading(s.t("First aid", "Premiers secours", "الإسعافات الأولية"), Modifier.padding(top = 10.dp))
+        Guides(Guide.entries.filter { it.firstAid }, s) { guide = it }
         Heading(s.t("What to do, works offline", "Que faire ? Disponible hors ligne", "ماذا تفعل؟ يعمل بلا إنترنت"), Modifier.padding(top = 10.dp))
-        Guide.entries.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { g -> Help(g.sign, g.tone(), g.title(s)) { guide = g } }
-            }
-        }
+        Guides(Guide.entries.filter { !it.firstAid }, s) { guide = it }
+        Heading(s.t("More numbers", "Autres numéros", "أرقام أخرى"), Modifier.padding(top = 10.dp))
+        Number("1054", s.t("Coast guard", "Garde-côtes", "حرس السواحل"), s.t("Danger at sea", "Danger en mer", "خطر في البحر"), false) { context.dial("1054") }
+        Number("104", s.t("Missing child", "Enfant disparu", "طفل مفقود"), s.t("Disappearance or kidnapping", "Disparition ou enlèvement", "اختفاء أو اختطاف"), false) { context.dial("104") }
+    }
+}
+
+@Composable
+private fun Guides(list: List<Guide>, s: Strings, onOpen: (Guide) -> Unit) = list.chunked(3).forEach { row ->
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        row.forEach { g -> Help(g.sign, g.tone(), g.title(s)) { onOpen(g) } }
+        repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -354,13 +363,20 @@ private fun RowScope.Help(sign: Sign, tone: Tone, name: String, onClick: () -> U
     }
 
 /** Short instructions, the same ones Civil Protection services teach. */
-enum class Guide(val sign: Sign) {
+enum class Guide(val sign: Sign, val firstAid: Boolean = false) {
+    CPR(Sign.HEART, true), BLEEDING(Sign.DROP, true), CHOKING(Sign.WIND, true), BURN(Sign.FLAME, true), SCORPION(Sign.SCORPION, true), DROWNING(Sign.RAIN, true),
     GAS(Sign.HOME), QUAKE(Sign.QUAKE), FLOOD(Sign.RAIN), FIRE(Sign.FLAME);
 
     @Composable
-    fun tone() = when (this) { GAS -> Ink.gold; QUAKE -> Ink.violet; FLOOD -> Ink.water; FIRE -> Ink.ember }
+    fun tone() = when (this) { CPR, BLEEDING, CHOKING, BURN, SCORPION -> Ink.ember; DROWNING -> Ink.water; GAS -> Ink.gold; QUAKE -> Ink.violet; FLOOD -> Ink.water; FIRE -> Ink.ember }
 
     fun title(s: Strings) = when (this) {
+        CPR -> s.t("Not breathing", "Ne respire pas", "لا يتنفس")
+        BLEEDING -> s.t("Heavy bleeding", "Saignement grave", "نزيف شديد")
+        CHOKING -> s.t("Choking", "Étouffement", "اختناق بالطعام")
+        BURN -> s.t("Burn", "Brûlure", "حرق")
+        SCORPION -> s.t("Scorpion", "Scorpion", "لسعة عقرب")
+        DROWNING -> s.t("Drowning", "Noyade", "غرق")
         GAS -> s.t("Heater gas", "Gaz du chauffage", "غاز التدفئة")
         QUAKE -> s.t("Earthquake", "Séisme", "زلزال")
         FLOOD -> s.t("Flood", "Inondation", "فيضان")
@@ -369,6 +385,81 @@ enum class Guide(val sign: Sign) {
 
     /** The first pair is for right now, the second one for staying safe. */
     fun steps(s: Strings): List<Pair<String, List<String>>> = when (this) {
+        // Resuscitation Council UK and ERC 2025, NHS, Red Cross. Scorpion: Institut Pasteur d'Algérie.
+        CPR -> listOf(
+            s.t("Doesn't react and doesn't breathe normally", "Ne réagit pas et ne respire pas normalement", "لا يستجيب ولا يتنفس بشكل طبيعي") to listOf(
+                s.t("Call 1021 and put the phone on speaker.", "Appelez le 1021 et mettez le haut-parleur.", "اتصل بـ 1021 وشغّل مكبّر الصوت."),
+                s.t("Lay the person on their back, on something hard.", "Allongez la personne sur le dos, sur une surface dure.", "مدّده على ظهره فوق سطح صلب."),
+                s.t("Put both hands, one on the other, on the middle of the chest.", "Posez vos deux mains l'une sur l'autre, au milieu de la poitrine.", "ضع يديك فوق بعضهما في وسط الصدر."),
+                s.t("Push hard, 5 to 6 cm down, about 2 times a second. Let the chest come back up each time.", "Appuyez fort, de 5 à 6 cm, environ 2 fois par seconde. Laissez la poitrine remonter à chaque fois.", "اضغط بقوة بعمق 5 إلى 6 سم، نحو مرتين في الثانية، واترك الصدر يرتفع بعد كل ضغطة."),
+                s.t("Don't stop until help arrives. Take turns if you are two.", "N'arrêtez pas avant l'arrivée des secours. À deux, relayez-vous.", "لا تتوقف حتى تصل النجدة. إن كنتما اثنين فتناوبا."),
+            ),
+            s.t("Good to know", "À savoir", "من المهم أن تعرف") to listOf(
+                s.t("Short, noisy gasps aren't normal breathing.", "Des râles courts et bruyants ne sont pas une respiration normale.", "الشهقات القصيرة ذات الصوت ليست تنفسًا طبيعيًا."),
+                s.t("For a small child push with one hand, for a baby with two fingers, about a third of the chest down.", "Pour un petit enfant, une seule main ; pour un bébé, deux doigts. Enfoncez d'un tiers de la poitrine.", "للطفل الصغير استعمل يدًا واحدة، وللرضيع إصبعين، واضغط نحو ثلث عمق الصدر."),
+            ),
+        )
+        BLEEDING -> listOf(
+            s.t("Blood flows and doesn't stop", "Le sang coule sans s'arrêter", "الدم يسيل ولا يتوقف") to listOf(
+                s.t("Press hard on the wound with a clean cloth, or with your hand.", "Appuyez fort sur la plaie avec un linge propre, ou avec la main.", "اضغط بقوة على الجرح بقماش نظيف أو بيدك."),
+                s.t("Call 1021. Keep pressing while you talk.", "Appelez le 1021 sans relâcher la pression.", "اتصل بـ 1021 وأنت تواصل الضغط."),
+                s.t("If blood comes through, add another cloth on top. Don't remove the first.", "Si le sang traverse, ajoutez un linge par-dessus. Ne retirez pas le premier.", "إذا نفذ الدم فأضف قماشًا فوقه ولا تنزع الأول."),
+                s.t("Lay the person down and keep them warm.", "Allongez la personne et gardez-la au chaud.", "مدّد المصاب وأبقه دافئًا."),
+            ),
+            s.t("Don't", "À ne pas faire", "لا تفعل") to listOf(
+                s.t("Don't pull out something stuck in the wound. Press around it.", "Ne retirez pas un objet planté. Appuyez autour.", "لا تنزع شيئًا مغروزًا في الجرح. اضغط حوله."),
+                s.t("Don't give food or drink.", "Ne donnez ni à manger ni à boire.", "لا تعطه طعامًا ولا شرابًا."),
+            ),
+        )
+        CHOKING -> listOf(
+            s.t("Can't speak, cough or breathe", "Ne peut ni parler, ni tousser, ni respirer", "لا يستطيع الكلام ولا السعال ولا التنفس") to listOf(
+                s.t("Lean the person forward and hit 5 times between the shoulder blades with the heel of your hand.", "Penchez la personne en avant et donnez 5 claques dans le dos, entre les omoplates, avec le talon de la main.", "أمِله إلى الأمام واضربه 5 مرات بين الكتفين بأسفل راحة يدك."),
+                s.t("Still blocked: from behind, put a fist above the navel, hold it with the other hand and pull in and up 5 times.", "Toujours bloqué : placez-vous derrière, le poing au-dessus du nombril, l'autre main dessus, et tirez 5 fois vers vous et vers le haut.", "إن بقي مختنقًا: قف خلفه، ضع قبضتك فوق السرة وأمسكها باليد الأخرى واسحب 5 مرات نحوك وإلى الأعلى."),
+                s.t("Call 1021 and repeat 5 and 5 until it comes out.", "Appelez le 1021 et alternez 5 et 5 jusqu'à ce que ça sorte.", "اتصل بـ 1021 وكرّر 5 ثم 5 حتى يخرج الشيء."),
+                s.t("If they collapse and don't breathe, start pushing on the chest.", "Si la personne s'effondre et ne respire plus, commencez le massage cardiaque.", "إذا سقط ولم يعد يتنفس فابدأ الضغط على الصدر."),
+            ),
+            s.t("Baby under one year", "Bébé de moins d'un an", "رضيع أقل من سنة") to listOf(
+                s.t("Face down on your arm, head lower than the body: 5 blows between the shoulder blades.", "À plat ventre sur votre bras, la tête plus basse : 5 claques entre les omoplates.", "على بطنه فوق ذراعك ورأسه إلى الأسفل: 5 ضربات بين الكتفين."),
+                s.t("Then on the back: 5 pushes in the middle of the chest with two fingers. Never on the belly.", "Puis sur le dos : 5 pressions au milieu de la poitrine avec deux doigts. Jamais sur le ventre.", "ثم على ظهره: 5 ضغطات بإصبعين في وسط الصدر. لا تضغط على البطن أبدًا."),
+                s.t("If they can still cough, let them cough.", "S'il tousse encore, laissez-le tousser.", "إن كان لا يزال يسعل فدعه يسعل."),
+            ),
+        )
+        BURN -> listOf(
+            s.t("Right away", "Tout de suite", "فورًا") to listOf(
+                s.t("Cool it under cool running water for 20 minutes.", "Refroidissez sous l'eau courante fraîche pendant 20 minutes.", "برّد الحرق تحت ماء جارٍ بارد (غير مثلج) لمدة 20 دقيقة."),
+                s.t("Take off rings and clothes near it, but not what sticks to the skin.", "Retirez bagues et vêtements autour, mais pas ce qui colle à la peau.", "انزع الخواتم والملابس القريبة، لكن لا تنزع ما التصق بالجلد."),
+                s.t("Cover it loosely with cling film or a clean cloth.", "Couvrez sans serrer avec du film alimentaire ou un linge propre.", "غطّه دون شدّ بغلاف بلاستيكي للطعام أو قماش نظيف."),
+                s.t("See a doctor if it's bigger than a hand, on the face, hands or genitals, or if it's a child.", "Voyez un médecin si la brûlure dépasse la taille d'une main, touche le visage, les mains ou les parties intimes, ou s'il s'agit d'un enfant.", "راجع الطبيب إن كان الحرق أكبر من كف اليد أو في الوجه أو اليدين أو الأعضاء الحساسة، أو كان المصاب طفلًا."),
+            ),
+            s.t("Don't", "À ne pas faire", "لا تفعل") to listOf(
+                s.t("No ice, toothpaste, butter, oil or coffee.", "Pas de glace, dentifrice, beurre, huile ni café.", "لا ثلج ولا معجون أسنان ولا زبدة ولا زيت ولا قهوة."),
+                s.t("Don't break the blisters.", "Ne percez pas les cloques.", "لا تفقأ الفقاعات."),
+            ),
+        )
+        SCORPION -> listOf(
+            s.t("After a sting", "Après une piqûre", "بعد اللسعة") to listOf(
+                s.t("Calm the person. They shouldn't run or walk far.", "Calmez la personne. Elle ne doit pas courir.", "هدّئ المصاب ولا تدعه يركض."),
+                s.t("Go to the nearest health centre as fast as you can, even if it hardly hurts. Children first.", "Allez au centre de santé le plus proche, le plus vite possible, même si la douleur est faible. Surtout pour un enfant.", "اذهب إلى أقرب مركز صحي بأسرع ما يمكن حتى لو كان الألم خفيفًا، خاصة إن كان طفلًا."),
+                s.t("Too far or getting worse? Call 1021.", "Trop loin, ou l'état s'aggrave ? Appelez le 1021.", "المركز بعيد أو الحالة تسوء؟ اتصل بـ 1021."),
+            ),
+            s.t("Don't", "À ne pas faire", "لا تفعل") to listOf(
+                s.t("Don't cut, don't suck, don't tie the arm or leg.", "Pas d'incision, pas de succion, pas de garrot.", "لا تجرح مكان اللسعة ولا تمصّه ولا تربط الطرف."),
+                s.t("No black stone and no butane gas.", "Ni pierre noire ni gaz butane.", "لا تستعمل الحجر الأسود ولا غاز البوتان."),
+                s.t("To avoid it: shake your shoes and clothes, and don't lay babies on the ground.", "Pour l'éviter : secouez chaussures et vêtements, ne posez pas les bébés au sol.", "للوقاية: انفض الأحذية والملابس ولا تضع الرضّع على الأرض."),
+            ),
+        )
+        DROWNING -> listOf(
+            s.t("Someone is in trouble in the water", "Quelqu'un est en difficulté dans l'eau", "شخص في خطر في الماء") to listOf(
+                s.t("Call 1021, or 1054 at sea.", "Appelez le 1021, ou le 1054 en mer.", "اتصل بـ 1021، أو بـ 1054 في البحر."),
+                s.t("Throw something that floats, or reach out a rope or a branch. Don't jump in if you aren't trained.", "Lancez un objet qui flotte, ou tendez une corde ou une branche. Ne sautez pas si vous n'êtes pas formé.", "ارمِ له شيئًا يطفو أو مدّ له حبلًا أو غصنًا. لا تقفز إن لم تكن مدرّبًا."),
+                s.t("Out of the water and not breathing normally: push on the chest, as under \"Not breathing\".", "Sortie de l'eau sans respiration normale : massage cardiaque, voir « Ne respire pas ».", "إن خرج ولا يتنفس بشكل طبيعي: اضغط على الصدر كما في «لا يتنفس»."),
+                s.t("Breathing: dry, warm, lying on the side, and to a doctor, even if they feel fine.", "Elle respire : séchez-la, réchauffez-la, couchez-la sur le côté et consultez, même si elle va bien.", "إن كان يتنفس: جفّفه ودفّئه ومدّده على جانبه وخذه إلى الطبيب حتى لو بدا بخير."),
+            ),
+            s.t("Every summer", "Chaque été", "كل صيف") to listOf(
+                s.t("Never swim in dams, ponds or oueds. The mud holds you.", "Ne nagez jamais dans les barrages, mares ou oueds. La vase vous retient.", "لا تسبح أبدًا في السدود والبرك والأودية، فالوحل يشدّك إلى القاع."),
+                s.t("Swim where there are lifeguards, and watch children every second.", "Baignez-vous sur une plage surveillée et ne quittez pas les enfants des yeux.", "اسبح في شاطئ محروس ولا تغفل عن الأطفال لحظة."),
+            ),
+        )
         GAS -> listOf(
             s.t("Headache, dizzy or sick near a heater?", "Mal de tête, vertiges ou nausées près d'un chauffage ?", "صداع أو دوخة أو غثيان قرب المدفأة؟") to listOf(
                 s.t("Open the windows and doors.", "Ouvrez portes et fenêtres.", "افتح النوافذ والأبواب."),
@@ -443,6 +534,7 @@ private fun GuidePage(g: Guide, s: Strings, onBack: () -> Unit) = ScrollPage {
                 }
             }
         }
+        if (part == 1 && g.firstAid) Note(s.t("A short reminder. It doesn't replace a first aid course.", "Un simple rappel, qui ne remplace pas une formation aux premiers secours.", "تذكير مختصر لا يعوّض دورة في الإسعافات الأولية."))
         if (part == 0) MainButton(s.t("Call 1021", "Appeler le 1021", "اتصل بـ 1021"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber) { context.dial("1021") }
     }
 }

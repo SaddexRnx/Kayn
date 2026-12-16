@@ -15,6 +15,14 @@ enum class Layer { FIRES, QUAKES, WEATHER, HEAT, REPORTS }
 /** One line of the alert history. */
 data class Notice(val icon: String, val title: String, val text: String, val time: Long)
 
+/** Someone to tell "I'm safe". */
+data class Contact(val name: String, val number: String)
+
+/** For a doctor or a rescuer. Only ever on this phone. */
+data class MedicalCard(val name: String = "", val blood: String = "", val allergies: String = "", val illnesses: String = "", val medicines: String = "") {
+    val empty get() = listOf(name, blood, allergies, illnesses, medicines).all { it.isBlank() }
+}
+
 /** What the user chose. Everything stays on the phone. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -62,6 +70,17 @@ class Settings(context: Context) {
     var answered: Map<String, String>
         get() = prefs.getString("answers", "").orEmpty().split(',').filter { ':' in it }.associate { it.substringBefore(':') to it.substringAfter(':') }
         set(v) = put("answers", v.toList().takeLast(300).joinToString(",") { "${it.first}:${it.second}" })
+
+    var family: List<Contact>
+        get() = prefs.getString("family", "").orEmpty().lines().filter { '\t' in it }.map { Contact(it.substringBefore('\t'), it.substringAfter('\t')) }
+        set(v) = put("family", v.take(3).joinToString("\n") { "${it.name.replace('\n', ' ').replace('\t', ' ')}\t${it.number}" })
+
+    var card: MedicalCard
+        get() = runCatching {
+            val o = JSONObject(prefs.getString("card", "{}").orEmpty())
+            MedicalCard(o.optString("n"), o.optString("b"), o.optString("a"), o.optString("i"), o.optString("m"))
+        }.getOrDefault(MedicalCard())
+        set(v) = put("card", JSONObject().put("n", v.name).put("b", v.blood).put("a", v.allergies).put("i", v.illnesses).put("m", v.medicines).toString())
 
     var alerted: List<String>
         get() = prefs.getString("alerted", "").orEmpty().lines().filter { it.isNotEmpty() }

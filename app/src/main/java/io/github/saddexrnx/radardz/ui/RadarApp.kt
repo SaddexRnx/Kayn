@@ -94,6 +94,7 @@ fun RadarApp(model: RadarViewModel) {
     var focus by rememberSaveable { mutableStateOf<Layer?>(null) }
     var peek by remember { mutableStateOf(300.dp) }
     val draft = rememberReportDraft()
+    var help by rememberSaveable { mutableStateOf<HelpPage?>(null) }
     var placing by rememberSaveable { mutableStateOf(false) }
     val locate = rememberLocate(model)
 
@@ -271,6 +272,7 @@ fun RadarApp(model: RadarViewModel) {
                         onSee = { draft.start(it); selected = null; page = Page.REPORT },
                         onAnswer = { r, vote -> model.answer(r, vote) { if (vote != "yes") selected = null } },
                         onDelete = { r -> model.remove(r) { selected = null } },
+                        onSafe = { selected = null; help = HelpPage.FAMILY; page = Page.EMERGENCY },
                     )
                 }
             }
@@ -289,7 +291,7 @@ fun RadarApp(model: RadarViewModel) {
                         when (open) {
                             Page.WILAYA -> WilayaPage(state, s, model::setHome, { page = Page.SETTINGS }, ::show)
                             Page.ALERTS -> AlertsPage(state, s, model::setHome, model::setAlerts, model::readNotices)
-                            Page.EMERGENCY -> EmergencyPage(state, s, locate, ::near)
+                            Page.EMERGENCY -> EmergencyPage(state, s, help, { help = it }, locate, ::near, model::setFamily, model::setCard)
                             Page.SETTINGS -> SettingsPage(state, s, { page = null }, model::setLanguage, model::setShade)
                             Page.SEARCH -> SearchPage(state, s, { page = null }) { at, zoom ->
                                 page = null
@@ -311,7 +313,7 @@ fun RadarApp(model: RadarViewModel) {
             }
 
             if (!placing && selected == null && page != Page.REPORT && page != Page.SEARCH && page != Page.SETTINGS) {
-                TabBar(Modifier.align(Alignment.BottomCenter), page, s) { page = it }
+                TabBar(Modifier.align(Alignment.BottomCenter), page, s) { page = it; help = null }
             }
         }
 

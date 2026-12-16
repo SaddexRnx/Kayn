@@ -18,11 +18,13 @@ import io.github.saddexrnx.radardz.core.Wilaya
 import io.github.saddexrnx.radardz.core.WilayaWeather
 import io.github.saddexrnx.radardz.core.distanceKm
 import io.github.saddexrnx.radardz.data.AlertWorker
+import io.github.saddexrnx.radardz.data.Contact
 import io.github.saddexrnx.radardz.data.Ground
 import io.github.saddexrnx.radardz.data.Layer
 import io.github.saddexrnx.radardz.data.LiveFeed
 import io.github.saddexrnx.radardz.data.Locator
 import io.github.saddexrnx.radardz.data.MapLook
+import io.github.saddexrnx.radardz.data.MedicalCard
 import io.github.saddexrnx.radardz.data.Notice
 import io.github.saddexrnx.radardz.data.Refusal
 import io.github.saddexrnx.radardz.data.Refused
@@ -53,6 +55,8 @@ data class RadarState(
     val home: Wilaya? = null,
     val alerts: Boolean = false,
     val notices: List<Notice> = emptyList(),
+    val family: List<Contact> = emptyList(),
+    val card: MedicalCard = MedicalCard(),
     val ground: Ground? = null,
     val spots: List<PlacedSpot> = emptyList(),
     /** When NASA last answered the server. Null means not known yet, which is not the same as "no fires". */
@@ -135,7 +139,7 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         RadarState(
             language = settings.language, look = settings.look, shade = settings.shade, layers = settings.layers,
-            alerts = settings.alerts, notices = settings.notices, mine = settings.mine, answered = settings.answered, loading = true,
+            alerts = settings.alerts, notices = settings.notices, family = settings.family, card = settings.card, mine = settings.mine, answered = settings.answered, loading = true,
         ),
     )
     val state = _state.asStateFlow()
@@ -312,6 +316,10 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Alerts arrive from the background, so the list is read again when it's opened. */
     fun readNotices() = _state.update { it.copy(notices = settings.notices) }
+
+    fun setFamily(v: List<Contact>) { settings.family = v; _state.update { it.copy(family = settings.family) } }
+
+    fun setCard(v: MedicalCard) { settings.card = v; _state.update { it.copy(card = v) } }
 
     fun locationDenied() = _state.update { it.copy(locating = Locating.DENIED) }
 
