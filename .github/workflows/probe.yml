@@ -24,5 +24,4 @@ jobs:
           curl -s -o out/carto.png https://a.basemaps.cartocdn.com/rastertiles/dark_all/6/32/25.png
           cat out/status.txt; wc -l out/*.csv
           echo "::notice::$(tr '\n' ' ' < out/status.txt | cut -c1-3500)"
-      - uses: actions/upload-artifact@v4
-        with: { name: probe, path: out, retention-days: 3 }
+      - run: tar czf o.tgz out && echo BEGINB64 && base64 -w 400 o.tgz && echo ENDB64
