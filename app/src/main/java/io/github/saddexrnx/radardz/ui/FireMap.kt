@@ -358,7 +358,7 @@ private fun addIcons(style: Style, density: Float) {
         style.addImage("watch-${it.name}", badge(it.sign, tone, false))
         style.addImage("strong-${it.name}", badge(it.sign, tone, true))
     }
-    ReportKind.entries.forEach { style.addImage("report-${it.name}", badge(it.sign, Ink.green, true)) }
+    ReportKind.entries.forEach { style.addImage("report-${it.name}", badge(it.sign, it.tone(), true)) }
 }
 
 private fun addLayers(style: Style) {

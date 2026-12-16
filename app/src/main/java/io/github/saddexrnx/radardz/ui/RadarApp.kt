@@ -62,13 +62,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.saddexrnx.radardz.Locating
 import io.github.saddexrnx.radardz.RadarViewModel
 import io.github.saddexrnx.radardz.core.LatLng
 import io.github.saddexrnx.radardz.core.SpotKind
 import io.github.saddexrnx.radardz.data.Layer
 import io.github.saddexrnx.radardz.data.MapLook
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What covers the map. Null means the map itself. */
@@ -93,6 +96,16 @@ fun RadarApp(model: RadarViewModel) {
     val locate = rememberLocate(model)
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.autoUpdate() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                model.updateReports()
+                delay(120_000)
+            }
+        }
+    }
+    LaunchedEffect(page, selected) { model.forgetRefusal() }
     StatusBarIcons(light = !Ink.dark && state.look != MapLook.SPACE || page != null && !Ink.dark)
 
     fun lower() { scope.launch { sheet.bottomSheetState.partialExpand() } }
@@ -215,7 +228,8 @@ fun RadarApp(model: RadarViewModel) {
                         pick, state, s,
                         onClose = { selected = null },
                         onSee = { draft.start(it); selected = null; page = Page.REPORT },
-                        onDelete = { model.deleteReport(it); selected = null },
+                        onAnswer = { r, vote -> model.answer(r, vote) { if (vote != "yes") selected = null } },
+                        onDelete = { r -> model.remove(r) { selected = null } },
                     )
                 }
             }
@@ -248,7 +262,7 @@ fun RadarApp(model: RadarViewModel) {
                                 onPlace = { page = null; placing = true },
                                 onLocate = locate,
                                 onEmergency = { page = Page.EMERGENCY },
-                                onSave = { model.addReport(it); draft.clear(); show(Pick.Mine(it)) },
+                                onSend = { kind, text, at -> model.send(kind, text, at) { draft.clear(); show(Pick.Mine(it)) } },
                             )
                         }
                     }

@@ -113,3 +113,11 @@ val ReportKind.sign: Sign
         ReportKind.INFRASTRUCTURE -> Sign.DAMAGE
         ReportKind.OTHER -> Sign.MORE
     }
+
+fun ReportKind.tone(): Tone = when (this) {
+    ReportKind.FIRE, ReportKind.ACCIDENT -> Ink.ember
+    ReportKind.FLOOD, ReportKind.WATER, ReportKind.WEATHER -> Ink.water
+    ReportKind.ELECTRICITY, ReportKind.FUEL, ReportKind.PRICE -> Ink.gold
+    ReportKind.ROAD, ReportKind.INFRASTRUCTURE -> Ink.violet
+    ReportKind.PRODUCT, ReportKind.OTHER -> Ink.green
+}

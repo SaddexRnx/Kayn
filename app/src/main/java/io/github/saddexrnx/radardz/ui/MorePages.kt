@@ -107,7 +107,7 @@ fun MapSheet(state: RadarState, s: Strings, onLook: (MapLook) -> Unit, onToggle:
     Toggle(Sign.FLAME, Ink.ember, s.t("Fires", "Feux", "الحرائق"), Layer.FIRES, state, onToggle)
     Toggle(Sign.WIND, Ink.gold, s.t("Weather", "Météo", "الطقس"), Layer.WEATHER, state, onToggle)
     Toggle(Sign.QUAKE, Ink.violet, s.t("Earthquakes", "Séismes", "الزلازل"), Layer.QUAKES, state, onToggle)
-    Toggle(Sign.PIN, Ink.green, s.t("My reports", "Mes signalements", "بلاغاتي"), Layer.REPORTS, state, onToggle)
+    Toggle(Sign.PIN, Ink.green, s.t("Reports from people", "Signalements des gens", "بلاغات الناس"), Layer.REPORTS, state, onToggle)
     Toggle(Sign.FACTORY, Tone(Ink.palette.usual, Ink.card), s.t("Gas flares and factories", "Torchères et usines", "شعلات الغاز والمصانع"), Layer.HEAT, state, onToggle)
     Heading(s.t("Age of a fire", "Âge d'un feu", "عمر الحريق"), Modifier.padding(top = 16.dp, bottom = 8.dp))
     Legend(Ink.ember.on, s.t("Less than 6 hours", "Moins de 6 h", "أقل من 6 ساعات"))

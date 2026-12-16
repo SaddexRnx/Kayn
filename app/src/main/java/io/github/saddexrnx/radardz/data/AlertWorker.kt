@@ -38,9 +38,12 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val feed = LiveFeed(applicationContext, ground)
         val fresh = runCatching { feed.load() }.getOrNull() ?: return Result.success()
 
+        val reports = runCatching { ReportFeed(applicationContext, settings).load() }.getOrDefault(emptyList())
+            .filter { ground.places.nearest(it.at)?.commune?.wilaya?.code == home.code && it.id !in settings.mine }
+
         val now = System.currentTimeMillis()
         val alerts = Alerts.pick(
-            home, ground.place(fresh.detections), ground.placeQuakes(fresh.quakes.orEmpty()), fresh.weather.orEmpty(), now,
+            home, ground.place(fresh.detections), ground.placeQuakes(fresh.quakes.orEmpty()), fresh.weather.orEmpty(), now, reports,
         )
         val known = settings.alerted.toSet()
         val news = alerts.filter { it.key !in known }
@@ -62,6 +65,10 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         )
         is Alert.Tremor -> alerts.filterIsInstance<Alert.Tremor>().maxBy { it.quake.quake.magnitude }.quake.let {
             Notice("🌍", s.quake(it.quake.magnitude), "${s.place(it.near)}, ${s.ago(it.quake.time, now)}", now)
+        }
+        is Alert.People -> alerts.filterIsInstance<Alert.People>().map { it.report }.let { list ->
+            val r = list.first()
+            Notice(r.kind.icon, list.map { s.report(it.kind) }.distinct().joinToString(", "), s.confirmed(r.yes) + if (r.text.isEmpty()) "" else "\n" + r.text, now)
         }
         is Alert.Sky -> alerts.filterIsInstance<Alert.Sky>().let { list ->
             Notice(first.warning.danger.icon, list.joinToString(", ") { s.danger(it.warning.danger) }, s.forecastFor(s.wilaya(first.weather.wilaya), first.tomorrow), now)

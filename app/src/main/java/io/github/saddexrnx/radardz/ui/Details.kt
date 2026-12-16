@@ -46,7 +46,7 @@ data class Seen(val kind: ReportKind, val at: LatLng)
 
 /** The panel for what was tapped on the map. Every number comes from a source, never from the app. */
 @Composable
-fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSee: (Seen) -> Unit, onDelete: (Report) -> Unit) {
+fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSee: (Seen) -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit) {
     val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     Column(
         Modifier.widthIn(max = 620.dp).fillMaxWidth().shadow(18.dp, shape).clip(shape).background(Ink.panel)
@@ -71,7 +71,7 @@ fun Details(pick: Pick, state: RadarState, s: Strings, onClose: () -> Unit, onSe
                 Forecast(pick.weather, s)
                 Note(s.t("Forecast, not an official warning.", "Prévision, pas une alerte officielle.", "توقعات وليست إنذارًا رسميًا."), Modifier.padding(top = 14.dp))
             }
-            is Pick.Mine -> ReportDetails(pick.report, state, s, onClose, onDelete)
+            is Pick.Mine -> ReportDetails(state.reports.find { it.id == pick.report.id } ?: pick.report, state, s, onClose, onAnswer, onDelete)
         }
     }
 }
@@ -221,15 +221,40 @@ internal fun Days(w: WilayaWeather, s: Strings, modifier: Modifier = Modifier) =
 }
 
 @Composable
-private fun ReportDetails(r: Report, state: RadarState, s: Strings, onClose: () -> Unit, onDelete: (Report) -> Unit) {
+private fun ReportDetails(r: Report, state: RadarState, s: Strings, onClose: () -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit) {
     val context = LocalContext.current
     val place = s.place(state.ground?.places?.nearest(r.at))
+    val mine = r.id in state.mine
+    val tone = r.kind.tone()
     Head(s.report(r.kind), "$place · ${s.ago(r.time, state.now)}", s, onClose)
+    Row(
+        Modifier.padding(top = 14.dp).clip(RoundedCornerShape(14.dp)).background(if (r.yes > 0) Ink.green.under else Ink.card).padding(horizontal = 12.dp, vertical = 8.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        if (r.yes > 0) SignIcon(Sign.CHECK, 18.dp, Ink.green.on, strong = true)
+        Text(
+            s.confirmed(r.yes) + if (r.yes > 0) ", " + s.ago(r.last, state.now) else "",
+            style = MaterialTheme.typography.labelMedium, color = if (r.yes > 0) Ink.green.on else Ink.soft,
+        )
+    }
     if (r.text.isNotBlank()) Text(r.text, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodyLarge)
-    Note(s.t("Saved on this phone only.", "Enregistré sur ce téléphone seulement.", "محفوظ في هذا الهاتف فقط."), Modifier.padding(vertical = 14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QuietButton(s.t("Delete", "Supprimer", "حذف"), Sign.TRASH, Modifier.weight(1f)) { onDelete(r) }
-        MainButton(s.t("Send", "Envoyer", "إرسال"), Sign.SHARE, Modifier.weight(1f)) { context.shareText(reportText(r, place, s)) }
+    Gap(18.dp)
+    val answered = r.id in state.answered
+    when {
+        mine -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuietButton(s.t("Delete", "Supprimer", "حذف"), Sign.TRASH, Modifier.weight(1f)) { onDelete(r) }
+            MainButton(s.over(r.kind), modifier = Modifier.weight(1.4f), color = Ink.green.on, content = Ink.panel, enabled = !state.sending && !answered) { onAnswer(r, "over") }
+        }
+        answered -> Note(s.t("Thank you, your answer counts.", "Merci, votre réponse compte.", "شكرًا، إجابتك محسوبة."))
+        else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MainButton(s.t("Me too", "Moi aussi", "أنا أيضًا"), modifier = Modifier.weight(1f), color = tone.on, content = Ink.panel, enabled = !state.sending) { onAnswer(r, "yes") }
+            QuietButton(s.over(r.kind), modifier = Modifier.weight(1.2f)) { onAnswer(r, "over") }
+        }
+    }
+    state.refusal?.let { Note(s.refusal(it), Modifier.padding(top = 10.dp), Ink.ember.on) }
+    Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
+        QuietButton(s.share, Sign.SHARE, Modifier.weight(1f)) { context.shareText(reportText(r, place, s)) }
+        if (!mine && !answered) QuietButton(s.t("This is wrong", "C'est faux", "هذا خاطئ"), modifier = Modifier.weight(1f)) { onAnswer(r, "wrong") }
     }
 }
 

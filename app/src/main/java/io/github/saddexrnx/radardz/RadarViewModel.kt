@@ -8,6 +8,7 @@ import io.github.saddexrnx.radardz.core.LatLng
 import io.github.saddexrnx.radardz.core.PlacedQuake
 import io.github.saddexrnx.radardz.core.PlacedSpot
 import io.github.saddexrnx.radardz.core.Report
+import io.github.saddexrnx.radardz.core.ReportKind
 import io.github.saddexrnx.radardz.core.SatelliteStatus
 import io.github.saddexrnx.radardz.core.Snapshot
 import io.github.saddexrnx.radardz.core.SpotKind
@@ -21,6 +22,9 @@ import io.github.saddexrnx.radardz.data.LiveFeed
 import io.github.saddexrnx.radardz.data.Locator
 import io.github.saddexrnx.radardz.data.MapLook
 import io.github.saddexrnx.radardz.data.Notice
+import io.github.saddexrnx.radardz.data.Refusal
+import io.github.saddexrnx.radardz.data.Refused
+import io.github.saddexrnx.radardz.data.ReportFeed
 import io.github.saddexrnx.radardz.data.Settings
 import io.github.saddexrnx.radardz.data.Shade
 import io.github.saddexrnx.radardz.ui.Language
@@ -55,6 +59,11 @@ data class RadarState(
     /** The last try failed; what's on screen, if anything, is older. */
     val failed: Boolean = false,
     val reports: List<Report> = emptyList(),
+    val mine: Set<String> = emptySet(),
+    val answered: Set<String> = emptySet(),
+    val sending: Boolean = false,
+    /** Why the last report or answer didn't go through. */
+    val refusal: Refusal? = null,
     val hours: Int = 24,
     val now: Long = System.currentTimeMillis(),
     val me: LatLng? = null,
@@ -106,13 +115,15 @@ data class RadarState(
 class RadarViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val locator = Locator(app)
+    private val people = ReportFeed(app, settings)
+    private var sent: List<Report> = emptyList()
     private var feed: LiveFeed? = null
     private var job: Job? = null
 
     private val _state = MutableStateFlow(
         RadarState(
             language = settings.language, look = settings.look, shade = settings.shade, layers = settings.layers,
-            alerts = settings.alerts, notices = settings.notices, reports = settings.reports, loading = true,
+            alerts = settings.alerts, notices = settings.notices, mine = settings.mine, answered = settings.answered, loading = true,
         ),
     )
     val state = _state.asStateFlow()
@@ -123,6 +134,7 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { s -> s.copy(ground = ground, home = ground.places.wilayas.find { it.code == settings.home }) }
             val live = LiveFeed(app, ground)
             live.last()?.let { show(it, ground) }
+            people.last().let { list -> _state.update { it.copy(reports = list) } }
             feed = live
             update()
         }
@@ -157,6 +169,65 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(failed = true) }
             }
             _state.update { it.copy(loading = false, now = System.currentTimeMillis()) }
+        }
+    }
+
+    /** Called every two minutes while the app is on screen. */
+    fun updateReports() {
+        viewModelScope.launch {
+            val list = try { people.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
+            _state.update { it.copy(reports = Report.merge(list, sent, System.currentTimeMillis())) }
+        }
+    }
+
+    /** Publishes a report, then calls [done] with it, or leaves the reason in the state. */
+    fun send(kind: ReportKind, text: String, at: LatLng, done: (Report) -> Unit) = online {
+        val (id, merged) = people.add(kind, text, at)
+        val now = System.currentTimeMillis()
+        val known = _state.value.reports.find { it.id == id }
+        val report = known?.copy(yes = known.yes + if (merged && id !in settings.mine) 1 else 0, last = now)
+            ?: Report(id, kind, text, at, now)
+        if (merged) settings.answered += id else settings.mine += id
+        sent = listOf(report) + sent.filter { it.id != id }
+        _state.update { s -> s.copy(reports = listOf(report) + s.reports.filter { it.id != id }, mine = settings.mine, answered = settings.answered) }
+        done(report)
+    }
+
+    /** "yes" (me too), "over" or "wrong". */
+    fun answer(report: Report, vote: String, done: () -> Unit) = online {
+        people.vote(report.id, vote)
+        settings.answered += report.id
+        val own = report.id in settings.mine
+        _state.update { s ->
+            val list = if (vote == "yes") s.reports.map { if (it.id == report.id) it.copy(yes = it.yes + 1, last = System.currentTimeMillis()) else it }
+            else if (own && report.yes == 0) s.reports.filter { it.id != report.id } else s.reports
+            s.copy(reports = list, answered = settings.answered)
+        }
+        if (own && vote == "over") sent = sent.filter { it.id != report.id }
+        done()
+    }
+
+    fun remove(report: Report, done: () -> Unit) = online {
+        people.remove(report.id)
+        sent = sent.filter { it.id != report.id }
+        _state.update { s -> s.copy(reports = s.reports.filter { it.id != report.id }) }
+        done()
+    }
+
+    fun forgetRefusal() = _state.update { it.copy(refusal = null) }
+
+    private fun online(work: suspend () -> Unit) {
+        if (_state.value.sending) return
+        _state.update { it.copy(sending = true, refusal = null) }
+        viewModelScope.launch {
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(refusal = (e as? Refused)?.why ?: Refusal.DOWN) }
+            }
+            _state.update { it.copy(sending = false) }
         }
     }
 
@@ -200,13 +271,6 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Alerts arrive from the background, so the list is read again when it's opened. */
     fun readNotices() = _state.update { it.copy(notices = settings.notices) }
-
-    fun addReport(report: Report) = setReports(listOf(report) + _state.value.reports)
-    fun deleteReport(report: Report) = setReports(_state.value.reports - report)
-    private fun setReports(list: List<Report>) {
-        settings.reports = list
-        _state.update { it.copy(reports = list) }
-    }
 
     fun locationDenied() = _state.update { it.copy(locating = Locating.DENIED) }
 

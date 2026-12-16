@@ -183,9 +183,23 @@ class CoreTest {
         assertEquals(alerts.map { it.key }, alerts.map { it.key }.distinct())
     }
 
-    @Test fun `my reports survive closing the app`() {
-        val r = Report(5, ReportKind.WATER, "Plus d'eau \"depuis\" hier\nrue 3", LatLng(36.7, 3.1), 7)
-        assertEquals(listOf(r), Report.read(Report.write(listOf(r))))
-        assertTrue(Report.read("broken").isEmpty())
+    private fun report(id: String, yes: Int = 0, time: Long = 1000) = Report(id, ReportKind.WATER, "", LatLng(36.7, 3.1), time, time, yes)
+
+    @Test fun `reports are read, and unknown kinds don't break the list`() {
+        val list = Report.read("""[{"id":"a","kind":"WATER","text":"depuis \"8h\"","lat":36.723,"lng":3.169,"at":5,"last":7,"yes":2},{"id":"b","kind":"SOMETHING_NEW","text":"","lat":1,"lng":1,"at":1,"last":1,"yes":0}]""")
+        assertEquals(1, list.size)
+        assertEquals(Report("a", ReportKind.WATER, "depuis \"8h\"", LatLng(36.723, 3.169), 5, 7, 2), list[0])
+    }
+
+    @Test fun `my new report stays visible until the server's list has it`() {
+        val mine = report("new", time = 100_000)
+        assertEquals(listOf("new", "a"), Report.merge(listOf(report("a")), listOf(mine), 160_000).map { it.id })
+        assertEquals(listOf("new"), Report.merge(listOf(mine.copy(yes = 3)), listOf(mine), 160_000).map { it.id })
+        assertEquals("not for ever", 0, Report.merge(emptyList(), listOf(mine), 100_000 + 6 * 60_000).size)
+    }
+
+    @Test fun `only confirmed reports alert`() {
+        val alerts = Alerts.pick(w16, emptyList(), emptyList(), emptyList(), 0, listOf(report("a", 1), report("b", 2)))
+        assertEquals(listOf("report:b"), alerts.map { it.key })
     }
 }
