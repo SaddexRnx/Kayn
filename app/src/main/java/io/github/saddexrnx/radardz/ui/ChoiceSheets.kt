@@ -60,6 +60,7 @@ import io.github.saddexrnx.radardz.core.Wilaya
 import io.github.saddexrnx.radardz.data.Layer
 import io.github.saddexrnx.radardz.data.MapLook
 import io.github.saddexrnx.radardz.data.Settings
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun Choice(label: String, selected: Boolean, onClick: () -> Unit) = FilterChip(
@@ -192,7 +193,12 @@ fun AlertsSheet(state: RadarState, s: Strings, onHome: (Wilaya) -> Unit, onAlert
         refused = !ok
         if (ok) onAlerts(true)
     }
-    LaunchedEffect(Unit) { onOpen() }
+    LaunchedEffect(Unit) {
+        while (true) { // an alert can arrive while this list is open
+            onOpen()
+            delay(3_000)
+        }
+    }
     SheetColumn {
         Text(s.alerts, style = MaterialTheme.typography.titleLarge)
         Text(

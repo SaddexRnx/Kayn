@@ -353,6 +353,9 @@ private fun addLayers(style: Style) {
         ),
     )
     style.addLayer(
+        SymbolLayer("reports", "reports").withProperties(iconImage(get("icon")), iconAllowOverlap(true)),
+    )
+    style.addLayer(
         CircleLayer("fire-glow", "fires").withFilter(not(has("point_count"))).withProperties(
             circleRadius(get("glow")), circleColor(toColor(get("c"))), circleOpacity(.28f),
         ),
@@ -371,9 +374,6 @@ private fun addLayers(style: Style) {
         SymbolLayer("fire-count", "fires").withFilter(has("point_count")).withProperties(
             textField("{point_count_abbreviated}"), textFont(bold), textSize(14f), textColor(text), textAllowOverlap(true),
         ),
-    )
-    style.addLayer(
-        SymbolLayer("reports", "reports").withProperties(iconImage(get("icon")), iconAllowOverlap(true)),
     )
     style.addLayer(
         CircleLayer("selected", "selected").withProperties(
