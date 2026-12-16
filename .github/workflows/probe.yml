@@ -1,0 +1,28 @@
+name: Probe NASA feed
+on:
+  push:
+    branches: [honest-fire-map]
+    paths: [.github/workflows/probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://firms.modaps.eosdis.nasa.gov/data/active_fire
+          mkdir out
+          for f in suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2 noaa-20-viirs-c2/csv/J1_VIIRS_C2 noaa-21-viirs-c2/csv/J2_VIIRS_C2 modis-c6.1/csv/MODIS_C6_1; do
+            for w in 24h 48h 7d; do
+              n=$(basename $f)_$w
+              curl -sS -m 120 --compressed -o t.csv -w "$n %{http_code} download=%{size_download} time=%{time_total}\n" "$B/${f}_Northern_and_Central_Africa_$w.csv" | tee -a out/status.txt
+              curl -sI -m 30 "$B/${f}_Northern_and_Central_Africa_$w.csv" | grep -iE "last-modified|content-length|cache|etag" >> out/status.txt || true
+              wc -lc t.csv >> out/status.txt; head -2 t.csv >> out/status.txt
+              (head -1 t.csv; awk -F, '$1>18.5 && $1<37.6 && $2>-9 && $2<12.2' t.csv) > out/$n.csv
+            done
+          done
+          curl -s -o /dev/null -w "carto nokey %{http_code}\n" https://a.basemaps.cartocdn.com/rastertiles/dark_all/6/32/25.png >> out/status.txt
+          curl -s -o out/osm.png -A "RadarDZ/1.1 (+https://github.com/SaddexRnx)" -w "osm %{http_code} %{size_download}\n" https://tile.openstreetmap.org/6/32/25.png >> out/status.txt
+          curl -s -o out/carto.png https://a.basemaps.cartocdn.com/rastertiles/dark_all/6/32/25.png
+          cat out/status.txt; wc -l out/*.csv
+          echo "::notice::$(tr '\n' ' ' < out/status.txt | cut -c1-3500)"
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: out, retention-days: 3 }
