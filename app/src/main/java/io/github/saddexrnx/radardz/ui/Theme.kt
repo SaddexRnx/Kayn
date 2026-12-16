@@ -33,24 +33,25 @@ class Palette(
     val older: Color, val usual: Color, val halo: Color,
 )
 
+// Black or white. Colour is only for signs that mean something. "Green" tones are plain black and white.
 private val NIGHT = Palette(
     dark = true,
-    ground = Color(0xFF0A1412), panel = Color(0xFF101C19), card = Color(0xFF182823), line = Color(0xFF264037),
-    text = Color(0xFFF4F1E8), soft = Color(0xFFA9B8B0),
-    ember = Tone(Color(0xFFFF6A3D), Color(0xFF3A1D14)), gold = Tone(Color(0xFFF2B84B), Color(0xFF352A13)),
-    water = Tone(Color(0xFF6CBCEB), Color(0xFF122B38)), violet = Tone(Color(0xFFBDA4F5), Color(0xFF272040)),
-    green = Tone(Color(0xFF5CCB92), Color(0xFF14352A)), onEmber = Color(0xFF1C0A04),
-    older = Color(0xFFF28A3C), usual = Color(0xFF8FA39A), halo = Color(0xFF0A1412),
+    ground = Color.Black, panel = Color(0xFF111111), card = Color(0xFF202020), line = Color(0xFF343434),
+    text = Color.White, soft = Color(0xFFB8B8B8),
+    ember = Tone(Color(0xFFFF5233), Color(0xFF33130C)), gold = Tone(Color(0xFFFFC043), Color(0xFF33270C)),
+    water = Tone(Color(0xFF6CC0FF), Color(0xFF0E2638)), violet = Tone(Color(0xFFC3A9FF), Color(0xFF261D3D)),
+    green = Tone(Color.White, Color(0xFF2C2C2C)), onEmber = Color.Black,
+    older = Color(0xFFFF8F3F), usual = Color(0xFF8E8E8E), halo = Color.Black,
 )
 
 private val DAY = Palette(
     dark = false,
-    ground = Color(0xFFF5F2EA), panel = Color(0xFFFFFEFA), card = Color(0xFFEAE5D8), line = Color(0xFFDFDACB),
-    text = Color(0xFF14211D), soft = Color(0xFF52615B),
-    ember = Tone(Color(0xFFC93A14), Color(0xFFFBE1D6)), gold = Tone(Color(0xFF855800), Color(0xFFF8E8C4)),
-    water = Tone(Color(0xFF1C6E9E), Color(0xFFD9EBF5)), violet = Tone(Color(0xFF6A4BB8), Color(0xFFE8E0F8)),
-    green = Tone(Color(0xFF17714A), Color(0xFFD6EFE1)), onEmber = Color.White,
-    older = Color(0xFFB8620E), usual = Color(0xFF6F7F78), halo = Color(0xFFFFFEFA),
+    ground = Color(0xFFF4F4F4), panel = Color.White, card = Color(0xFFEDEDED), line = Color(0xFFDADADA),
+    text = Color.Black, soft = Color(0xFF565656),
+    ember = Tone(Color(0xFFD2310F), Color(0xFFFFE3DC)), gold = Tone(Color(0xFF8A5B00), Color(0xFFFFEFC9)),
+    water = Tone(Color(0xFF0E6AA8), Color(0xFFDDEFFC)), violet = Tone(Color(0xFF6645BE), Color(0xFFEAE2FC)),
+    green = Tone(Color.Black, Color(0xFFDEDEDE)), onEmber = Color.White,
+    older = Color(0xFFB85F0A), usual = Color(0xFF757575), halo = Color.White,
 )
 
 /** The colours in use. Anything that reads them is drawn again when the look changes. */

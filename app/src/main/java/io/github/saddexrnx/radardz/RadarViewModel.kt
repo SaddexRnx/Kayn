@@ -38,6 +38,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Reports are copied on the server every two minutes, so asking more often brings nothing new. */
+const val REPORTS_EVERY = 120_000L
+
 enum class Locating { IDLE, SEARCHING, FOUND, NOT_FOUND, DENIED }
 
 data class RadarState(
@@ -61,6 +64,10 @@ data class RadarState(
     val reports: List<Report> = emptyList(),
     val mine: Set<String> = emptySet(),
     val answered: Map<String, String> = emptyMap(),
+    /** When the server last answered, and when the app asks again. */
+    val liveAt: Long? = null,
+    val nextAt: Long = 0,
+    val offline: Boolean = false,
     val sending: Boolean = false,
     /** Why the last report or answer didn't go through. */
     val refusal: Refusal? = null,
@@ -175,8 +182,16 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
     /** Called every two minutes while the app is on screen. */
     fun updateReports() {
         viewModelScope.launch {
-            val list = try { people.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
-            _state.update { it.copy(reports = Report.merge(list, done, System.currentTimeMillis())) }
+            val list = try {
+                people.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(offline = true, liveAt = it.liveAt ?: feed?.checkedAt?.takeIf { at -> at > 0 }) }
+                return@launch
+            }
+            val now = System.currentTimeMillis()
+            _state.update { it.copy(reports = Report.merge(list, done, now), liveAt = now, nextAt = now + REPORTS_EVERY, offline = false) }
         }
     }
 
@@ -294,5 +309,5 @@ class RadarViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private companion object { const val STALE = 10 * 60_000L }
+    private companion object { const val STALE = 14 * 60_000L }
 }

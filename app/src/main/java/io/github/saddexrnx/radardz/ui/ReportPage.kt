@@ -118,7 +118,7 @@ fun ReportPage(
                 }
             }
             if (kind == ReportKind.FIRE || kind == ReportKind.ACCIDENT || kind == ReportKind.FLOOD) {
-                MainButton(s.t("Someone in danger? Call first", "Quelqu'un en danger ? Appelez d'abord", "هل هناك خطر؟ اتصل أولًا"), Sign.PHONE, Modifier.fillMaxWidth(), onClick = onEmergency)
+                MainButton(s.t("Someone in danger? Call first", "Quelqu'un en danger ? Appelez d'abord", "هل هناك خطر؟ اتصل أولًا"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber, onClick = onEmergency)
             }
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

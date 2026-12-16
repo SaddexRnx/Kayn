@@ -119,7 +119,7 @@ private fun ColumnScope.FireDetails(f: PlacedSpot, state: RadarState, s: Strings
             " " + s.certainty + s.t(": ", " : ", ": ") + s.certainty(spot.certainty).lowercase(s.language.locale) + ".",
         Modifier.padding(top = 8.dp, bottom = 16.dp),
     )
-    MainButton(s.t("Call 1021", "Appeler le 1021", "اتصل بـ 1021"), Sign.PHONE, Modifier.fillMaxWidth()) { context.dial("1021") }
+    MainButton(s.t("Call 1021", "Appeler le 1021", "اتصل بـ 1021"), Sign.PHONE, Modifier.fillMaxWidth(), Ink.ember.on, Ink.onEmber) { context.dial("1021") }
     Gap(10.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         QuietButton(s.t("I see it", "Je le vois", "أراه"), Sign.CHECK, Modifier.weight(1f)) { onSee(Seen(ReportKind.FIRE, spot.at)) }

@@ -122,6 +122,22 @@ class Strings(
         return t("wind to the $to", "vent vers $to", "رياح نحو $to")
     }
 
+    val updating = t("Updating…", "Mise à jour…", "جارٍ التحديث…")
+
+    private fun short(seconds: Long): String = when {
+        seconds < 60 -> t("$seconds s", "$seconds s", "$seconds ث")
+        seconds < 3600 -> t("${seconds / 60} min", "${seconds / 60} min", "${seconds / 60} د")
+        else -> t("${seconds / 3600} h", "${seconds / 3600} h", "${seconds / 3600} سا")
+    }
+
+    /** The line over the map. [next] is a countdown such as "1:20". */
+    fun live(age: Long, next: String): String =
+        if (age < 5) t("Just updated · next in $next", "À jour · prochaine dans $next", "مُحدَّث الآن · التالي بعد $next")
+        else t("Updated ${short(age)} ago · next in $next", "Mis à jour il y a ${short(age)} · prochaine dans $next", "آخر تحديث قبل ${short(age)} · التالي بعد $next")
+
+    fun offlineSince(age: Long): String =
+        t("No connection · data from ${short(age)} ago", "Hors connexion · données d'il y a ${short(age)}", "لا يوجد اتصال · بيانات قبل ${short(age)}")
+
     fun confirmed(yes: Int): String = when {
         yes <= 0 -> t("One person says so. Not confirmed yet.", "Une seule personne le dit. Pas encore confirmé.", "بلّغ عنه شخص واحد ولم يُؤكد بعد.")
         yes == 1 -> t("Confirmed by 1 other person", "Confirmé par 1 autre personne", "أكده شخص آخر")
