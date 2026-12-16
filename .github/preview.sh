@@ -20,19 +20,11 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 $A am start -W -n $P/.MainActivity | tee -a shots/notes.txt
 shot 01-start 60
 $A dumpsys gfxinfo $P reset >/dev/null
-$A input swipe 300 1300 800 1600 500; shot 02-dragged 8
-tap "Show all of Algeria"; tap "Map style and layers"; shot 03-layers; tap "From space"; back; shot 04-space 25
-tap "Map style and layers"; tap "Streets"; back; shot 05-streets 15
-tap "Map style and layers"; tap "Dark"; back
-tap "Latest"; $A input swipe 540 1900 540 500 300; sleep 1; $A input swipe 540 1900 540 500 300; shot 06-latest; tap "Earthquake [0-9.]*"; shot 07-quake 12; back
-tap "Alerts"; tap "My wilaya"; tap "Search"; $A input text relizane; sleep 2; back; tap "Relizane"; shot 08-home
-tap "Send me alerts"; shot 09-alerts 45; back; $A cmd statusbar expand-notifications; shot 10-notes 4; $A cmd statusbar collapse; sleep 2
-tap "Alerts"; shot 11-received; back
-$A pm grant $P android.permission.ACCESS_FINE_LOCATION; $A pm grant $P android.permission.ACCESS_COARSE_LOCATION
-tap "Near me"; for i in 1 2 3 4 5 6; do adb emu geo fix 5.70 36.15; sleep 2; done; shot 12-near 6; back; shot 13-town 12
-tap "Report"; tap "[^\"]*Power cut"; $A input swipe 540 1900 540 700 300; sleep 1; tap "Save and send"; shot 14-share 5; back; shot 15-reported 6
-tap "Settings"; tap "Paste your key"; $A input text 00000000000000000000000000000000; back; tap "Save"; shot 16-badkey 20; back
-tap "Settings"; tap "العربية"; back; tap "عرض الجزائر كاملة"; shot 17-arabic 15; $A input tap 985 1620; sleep 2; $A input tap 985 1620; $A input tap 95 1620; sleep 2; $A input tap 95 1620;  shot 18-arabic-near 15
+tap "Latest"; for i in 1 2 3 4; do $A input swipe 540 1900 540 700 250; sleep 1; done; shot 02-latest-end
+tap "Earthquake [0-9][^\"]*"; shot 03-quake 14; back
+tap "Latest"; $A input swipe 540 1900 540 500 300; sleep 1; $A input swipe 540 1900 540 500 300; tap "Adrar[^\"]*"; shot 04-sky 14; back
+tap "Emergency"; shot 05-emergency; back
+tap "Settings"; tap "Paste your key"; for i in 1 2 3 4; do $A input text 00000000; sleep 2; done; back; tap "Save"; shot 06-badkey 25; back; shot 07-after 3
 $A dumpsys gfxinfo $P | grep -E "Janky frames:|Total frames|90th" | tee -a shots/notes.txt
 $A am force-stop $P; $A svc wifi disable; $A svc data disable; $A am start -W -n $P/.MainActivity >/dev/null; shot 19-offline 15
 adb logcat -d | grep -E "Process: $P|ANR in $P" -A14 | head -60 | tee -a shots/notes.txt
