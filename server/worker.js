@@ -1,4 +1,4 @@
-// Radar DZ data server.
+// Kayn data server.
 // Every 15 minutes it asks NASA, the earthquake service and the weather service once,
 // and keeps the answers as one small document. Phones only ever read that document,
 // so the number of users doesn't change how often the sources are asked,
