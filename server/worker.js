@@ -97,6 +97,11 @@ async function database(name, values) {
     body: JSON.stringify(values),
     signal: AbortSignal.timeout(10_000),
   });
+  // Until trust.sql is in the database, its functions still take the old arguments.
+  if (response.status === 404 && "p_from_lat" in values) {
+    const { p_from_lat, p_from_lng, ...old } = values;
+    return database(name, old);
+  }
   if (!response.ok) throw new Error(`database answered ${response.status}`);
   return response.json();
 }
