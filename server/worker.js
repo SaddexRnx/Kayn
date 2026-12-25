@@ -262,7 +262,14 @@ async function fromTelegram(request, env) {
 // ---- The app, for download ----
 async function apk(env) {
   const info = await env.STORE.get("apk-info", "json");
-  const file = info && (await env.STORE.get("apk", "stream"));
+  if (!info) return new Response("Not ready yet", { status: 404 });
+  // Storage keeps at most 25 MB in one place, so a bigger app is kept in parts and joined here.
+  const file = !info.parts ? await env.STORE.get("apk", "stream") : new ReadableStream({
+    async start(out) {
+      for (let i = 0; i < info.parts; i++) out.enqueue(new Uint8Array(await env.STORE.get("apk-" + i, "arrayBuffer")));
+      out.close();
+    },
+  });
   if (!file) return new Response("Not ready yet", { status: 404 });
   return new Response(file, {
     headers: {
@@ -311,10 +318,12 @@ async function upload(request, env) {
   if (!/^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$/.test(version)) return json({ error: "version" }, 400);
   const file = await request.arrayBuffer();
   const start = new Uint8Array(file, 0, Math.min(2, file.byteLength));
-  if (file.byteLength < 1_000_000 || file.byteLength > 25 * 1024 * 1024 || start[0] !== 0x50 || start[1] !== 0x4b) return json({ error: "file" }, 400);
+  if (file.byteLength < 1_000_000 || file.byteLength > 60 * 1024 * 1024 || start[0] !== 0x50 || start[1] !== 0x4b) return json({ error: "file" }, 400);
   const sha = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", file)));
-  await env.STORE.put("apk", file);
-  await env.STORE.put("apk-info", JSON.stringify({ version, size: file.byteLength, sha, at: Date.now() }));
+  const PART = 20 * 1024 * 1024;
+  const parts = Math.ceil(file.byteLength / PART);
+  for (let i = 0; i < parts; i++) await env.STORE.put("apk-" + i, file.slice(i * PART, (i + 1) * PART));
+  await env.STORE.put("apk-info", JSON.stringify({ version, size: file.byteLength, sha, at: Date.now(), parts }));
   return json({ ok: true, sha });
 }
 const remove = (who, net, b) =>
