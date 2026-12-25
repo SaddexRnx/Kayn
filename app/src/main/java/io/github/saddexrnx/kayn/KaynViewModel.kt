@@ -25,6 +25,7 @@ import io.github.saddexrnx.kayn.data.LiveFeed
 import io.github.saddexrnx.kayn.data.Locator
 import io.github.saddexrnx.kayn.data.MapLook
 import io.github.saddexrnx.kayn.data.MedicalCard
+import io.github.saddexrnx.kayn.data.NEAR_KM
 import io.github.saddexrnx.kayn.data.Notice
 import io.github.saddexrnx.kayn.data.Refusal
 import io.github.saddexrnx.kayn.data.Refused
@@ -207,8 +208,13 @@ class KaynViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Publishes a report, then calls [then] with it, or leaves the reason in the state. */
+    /** Where the phone is, when it is known and in Algeria. */
+    private val here: LatLng? get() = _state.value.me?.takeIf { _state.value.insideAlgeria == true }
+
     fun send(kind: ReportKind, text: String, at: LatLng, then: (Report) -> Unit) = online {
-        val (id, merged) = people.add(kind, text, at)
+        val from = here ?: throw Refused(Refusal.HERE)
+        if (distanceKm(from, at) > NEAR_KM) throw Refused(Refusal.FAR)
+        val (id, merged) = people.add(kind, text, at, from)
         val now = System.currentTimeMillis()
         val known = _state.value.reports.find { it.id == id }
         // The same thing was already reported close by: this counts as "me too" there, once.
@@ -222,7 +228,12 @@ class KaynViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "yes" (me too), "over" or "wrong". */
     fun answer(report: Report, vote: String, then: () -> Unit) = online {
-        people.vote(report.id, vote)
+        // The author may close the own report from anywhere. Everybody else answers from close by.
+        val mine = report.id in settings.mine
+        val from = here
+        if (!mine && from == null) throw Refused(Refusal.HERE)
+        if (!mine && from != null && distanceKm(from, report.at) > if (vote == "wrong") 50.0 else NEAR_KM) throw Refused(Refusal.FAR)
+        people.vote(report.id, vote, from)
         val before = settings.answered[report.id]
         settings.answered += report.id to vote
         val yes = report.yes + (if (vote == "yes") 1 else 0) - (if (before == "yes") 1 else 0)

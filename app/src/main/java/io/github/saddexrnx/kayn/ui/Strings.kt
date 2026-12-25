@@ -187,11 +187,29 @@ class Strings(
         else -> t("It's over", "C'est terminé", "انتهى الأمر")
     }
 
+    val beta get() = t("Beta", "Bêta", "تجريبي")
+
     fun refusal(r: Refusal): String = when (r) {
         Refusal.SLOW -> t("That's a lot in one hour. Try again later.", "Vous avez envoyé beaucoup de messages en une heure. Réessayez plus tard.", "أرسلت الكثير خلال ساعة. حاول لاحقًا.")
         Refusal.CONTACT -> t("Please leave out phone numbers and links.", "Retirez les numéros de téléphone et les liens du texte.", "احذف أرقام الهاتف والروابط من النص من فضلك.")
         Refusal.PLACE -> t("This place is outside Algeria.", "Ce lieu est hors d'Algérie.", "هذا المكان خارج الجزائر.")
         Refusal.GONE -> t("This report is already closed.", "Ce signalement est déjà terminé.", "انتهى هذا البلاغ من قبل.")
+        Refusal.HERE -> t(
+            "Kayn needs your position, to check that you're close. It isn't saved.",
+            "Kayn a besoin de votre position pour vérifier que vous êtes sur place. Elle n'est pas enregistrée.",
+            "يحتاج Kayn إلى موقعك ليتأكد أنك قريب من المكان، ولا يحفظه.",
+        )
+        Refusal.FAR -> t(
+            "This is more than 20 km from you. Only people nearby can report or confirm.",
+            "C'est à plus de 20 km de vous. Seuls ceux qui sont sur place peuvent signaler ou confirmer.",
+            "هذا المكان يبعد عنك أكثر من 20 كم. لا يبلّغ أو يؤكد إلا من هو قريب.",
+        )
+        Refusal.WORDS -> t("Please write it without insults.", "Merci d'écrire sans insultes.", "اكتبه من فضلك دون شتائم.")
+        Refusal.BLOCKED -> t(
+            "This phone can no longer send reports, after reports that were false.",
+            "Ce téléphone ne peut plus envoyer de signalements, après des signalements faux.",
+            "لم يعد بإمكان هذا الهاتف إرسال بلاغات بسبب بلاغات كاذبة سابقة.",
+        )
         Refusal.DOWN -> t("No connection. Nothing was sent, try again.", "Pas de connexion. Rien n'a été envoyé, réessayez.", "لا يوجد اتصال. لم يُرسل شيء، أعد المحاولة.")
     }
 

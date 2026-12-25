@@ -38,6 +38,7 @@ import io.github.saddexrnx.kayn.core.Report
 import io.github.saddexrnx.kayn.core.ReportKind
 import io.github.saddexrnx.kayn.core.SpotKind
 import io.github.saddexrnx.kayn.core.WilayaWeather
+import io.github.saddexrnx.kayn.core.distanceKm
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -46,7 +47,7 @@ data class Seen(val kind: ReportKind, val at: LatLng)
 
 /** The panel for what was tapped on the map. Every number comes from a source, never from the app. */
 @Composable
-fun Details(pick: Pick, state: KaynState, s: Strings, onClose: () -> Unit, onSee: (Seen) -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit, onSafe: () -> Unit) {
+fun Details(pick: Pick, state: KaynState, s: Strings, onClose: () -> Unit, onSee: (Seen) -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit, onSafe: () -> Unit, onLocate: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     Column(
         Modifier.widthIn(max = 620.dp).fillMaxWidth().shadow(18.dp, shape).clip(shape).background(Ink.panel)
@@ -75,7 +76,7 @@ fun Details(pick: Pick, state: KaynState, s: Strings, onClose: () -> Unit, onSee
                 Forecast(pick.weather, s)
                 Note(s.t("Forecast, not an official warning.", "Prévision, pas une alerte officielle.", "توقعات وليست إنذارًا رسميًا."), Modifier.padding(top = 14.dp))
             }
-            is Pick.Mine -> ReportDetails(state.reports.find { it.id == pick.report.id } ?: pick.report, state, s, onClose, onAnswer, onDelete)
+            is Pick.Mine -> ReportDetails(state.reports.find { it.id == pick.report.id } ?: pick.report, state, s, onClose, onAnswer, onDelete, onLocate)
         }
     }
 }
@@ -225,7 +226,7 @@ internal fun Days(w: WilayaWeather, s: Strings, modifier: Modifier = Modifier) =
 }
 
 @Composable
-private fun ReportDetails(r: Report, state: KaynState, s: Strings, onClose: () -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit) {
+private fun ReportDetails(r: Report, state: KaynState, s: Strings, onClose: () -> Unit, onAnswer: (Report, String) -> Unit, onDelete: (Report) -> Unit, onLocate: () -> Unit) {
     val context = LocalContext.current
     val place = s.place(state.ground?.places?.nearest(r.at))
     val mine = r.id in state.mine
@@ -241,6 +242,12 @@ private fun ReportDetails(r: Report, state: KaynState, s: Strings, onClose: () -
             style = MaterialTheme.typography.labelMedium, color = if (r.yes > 0) Ink.green.on else Ink.soft,
         )
     }
+    // What other sources say about the same place, so that people can judge for themselves.
+    val heat = r.kind == ReportKind.FIRE && state.fires.any { distanceKm(it.spot.at, r.at) <= 3 }
+    val dry = (r.kind == ReportKind.FLOOD || r.kind == ReportKind.WEATHER) &&
+        state.weatherNear(r.at)?.let { w -> w.today.rain < 1 && w.warnings.none { it.danger == io.github.saddexrnx.kayn.core.Danger.RAIN || it.danger == io.github.saddexrnx.kayn.core.Danger.STORM } } == true
+    if (heat) Note(s.t("Satellites also see heat here.", "Les satellites voient aussi de la chaleur ici.", "الأقمار الصناعية ترصد حرارة هنا أيضًا."), Modifier.padding(top = 10.dp), Ink.ember.on)
+    if (dry) Note(s.t("No rain is forecast here today. Check before you share it.", "Aucune pluie prévue ici aujourd'hui. Vérifiez avant de partager.", "لا يُتوقع مطر هنا اليوم. تحقّق قبل أن تشاركه."), Modifier.padding(top = 10.dp), Ink.gold.on)
     if (r.text.isNotBlank()) Text(r.text, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodyLarge)
     Gap(18.dp)
     val answer = state.answered[r.id]
@@ -260,6 +267,9 @@ private fun ReportDetails(r: Report, state: KaynState, s: Strings, onClose: () -
         }
     }
     state.refusal?.let { Note(s.refusal(it), Modifier.padding(top = 10.dp), Ink.ember.on) }
+    if (state.refusal == io.github.saddexrnx.kayn.data.Refusal.HERE) {
+        QuietButton(s.t("Allow my position", "Autoriser ma position", "السماح بمعرفة موقعي"), Sign.LOCATE, Modifier.padding(top = 10.dp).fillMaxWidth(), onLocate)
+    }
     Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
         QuietButton(s.share, Sign.SHARE, Modifier.weight(1f)) { context.shareText(reportText(r, place, s)) }
         if (!mine && answer == null) QuietButton(s.t("This is wrong", "Fausse info", "بلاغ خاطئ"), modifier = Modifier.weight(1f)) { onAnswer(r, "wrong") }

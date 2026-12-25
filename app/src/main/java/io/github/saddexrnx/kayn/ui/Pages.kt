@@ -326,9 +326,6 @@ fun EmergencyPage(
         Guides(Guide.entries.filter { it.firstAid }, s) { guide = it }
         Heading(s.t("What to do, works offline", "Que faire ? Disponible hors ligne", "ماذا تفعل؟ يعمل بلا إنترنت"), Modifier.padding(top = 10.dp))
         Guides(Guide.entries.filter { !it.firstAid }, s) { guide = it }
-        Heading(s.t("More numbers", "Autres numéros", "أرقام أخرى"), Modifier.padding(top = 10.dp))
-        Number("1054", s.t("Coast guard", "Garde-côtes", "حرس السواحل"), s.t("Danger at sea", "Danger en mer", "خطر في البحر"), false) { context.dial("1054") }
-        Number("104", s.t("Missing child", "Enfant disparu", "طفل مفقود"), s.t("Disappearance or kidnapping", "Disparition ou enlèvement", "اختفاء أو اختطاف"), false) { context.dial("104") }
     }
 }
 
@@ -450,7 +447,7 @@ enum class Guide(val sign: Sign, val firstAid: Boolean = false) {
         )
         DROWNING -> listOf(
             s.t("Someone is in trouble in the water", "Quelqu'un est en difficulté dans l'eau", "شخص في خطر في الماء") to listOf(
-                s.t("Call 1021, or 1054 at sea.", "Appelez le 1021, ou le 1054 en mer.", "اتصل بـ 1021، أو بـ 1054 في البحر."),
+                s.t("Call 1021.", "Appelez le 1021.", "اتصل بـ 1021."),
                 s.t("Throw something that floats, or reach out a rope or a branch. Don't jump in if you aren't trained.", "Lancez un objet qui flotte, ou tendez une corde ou une branche. Ne sautez pas si vous n'êtes pas formé.", "ارمِ له شيئًا يطفو أو مدّ له حبلًا أو غصنًا. لا تقفز إن لم تكن مدرّبًا."),
                 s.t("Out of the water and not breathing normally: push on the chest, as under \"Not breathing\".", "Sortie de l'eau sans respiration normale : massage cardiaque, voir « Ne respire pas ».", "إن خرج ولا يتنفس بشكل طبيعي: اضغط على الصدر كما في «لا يتنفس»."),
                 s.t("Breathing: dry, warm, lying on the side, and to a doctor, even if they feel fine.", "Elle respire : séchez-la, réchauffez-la, couchez-la sur le côté et consultez, même si elle va bien.", "إن كان يتنفس: جفّفه ودفّئه ومدّده على جانبه وخذه إلى الطبيب حتى لو بدا بخير."),

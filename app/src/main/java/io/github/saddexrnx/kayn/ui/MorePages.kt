@@ -46,6 +46,9 @@ import io.github.saddexrnx.kayn.data.Layer
 import io.github.saddexrnx.kayn.data.MapLook
 import io.github.saddexrnx.kayn.data.Shade
 
+/** Where Kayn can be downloaded, with its privacy page. */
+const val SITE = "https://kayn.sdxrnx.xyz"
+
 @Composable
 fun SearchPage(state: KaynState, s: Strings, onClose: () -> Unit, onPick: (LatLng, Double) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -198,7 +201,22 @@ fun SettingsPage(
     Card {
         Heading(s.aboutTitle)
         s.aboutText.forEach { Note(it, Modifier.padding(top = 10.dp)) }
-        Note(s.t("Version", "Version", "الإصدار") + " " + io.github.saddexrnx.kayn.BuildConfig.VERSION_NAME, Modifier.padding(top = 10.dp))
+        Note(s.t("Version", "Version", "الإصدار") + " " + io.github.saddexrnx.kayn.BuildConfig.VERSION_NAME + " " + s.beta, Modifier.padding(top = 10.dp))
+        Note(
+            s.t("This is a test version. Something wrong or missing? Tell us, it helps a lot.", "Ceci est une version d'essai. Un problème ou un manque ? Dites-le-nous, ça aide beaucoup.", "هذه نسخة تجريبية. هل هناك خلل أو شيء ناقص؟ أخبرنا، فهذا يساعد كثيرًا."),
+            Modifier.padding(top = 6.dp, bottom = 12.dp),
+        )
+        QuietButton(s.t("Report a problem on Telegram", "Signaler un problème sur Telegram", "أبلغ عن مشكلة على تيليغرام"), Sign.SHARE, Modifier.fillMaxWidth()) {
+            context.open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/Saddex_x")))
+        }
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
+            QuietButton(s.t("Share Kayn", "Partager Kayn", "شارك Kayn"), Sign.SHARE, Modifier.weight(1f)) {
+                context.shareText(s.t("Kayn shows fires, earthquakes, weather and water or power cuts near you in Algeria. Free: ", "Kayn montre les feux, séismes, la météo et les coupures près de chez vous en Algérie. Gratuit : ", "يعرض Kayn الحرائق والزلازل والطقس وانقطاع الماء والكهرباء قربك في الجزائر. مجاني: ") + SITE)
+            }
+            QuietButton(s.t("Privacy", "Confidentialité", "الخصوصية"), Sign.SHIELD, Modifier.weight(1f)) {
+                context.open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("$SITE/privacy")))
+            }
+        }
     }
     Card {
         Heading(s.t("When a sign appears", "Quand un signe apparaît", "متى تظهر العلامات؟"))
