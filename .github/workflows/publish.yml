@@ -32,6 +32,13 @@ jobs:
           TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kayn-upload" | jq -r .value)
           curl -fsS -X POST --data-binary @$APK -H "Authorization: Bearer $TOKEN" -H "X-Version: ${GITHUB_REF_NAME#v}" \
             -H "Content-Type: application/vnd.android.package-archive" https://radar-dz.saddexbinz.workers.dev/v1/upload
+      - name: Screenshots for the download page
+        run: |
+          TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kayn-upload" | jq -r .value)
+          for f in docs/screens/*.webp; do
+            curl -fsS -X POST --data-binary @$f -H "Authorization: Bearer $TOKEN" -H "X-Shot: $(basename $f .webp)" \
+              -H "Content-Type: image/webp" https://radar-dz.saddexbinz.workers.dev/v1/upload
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: kayn-${{ github.ref_name }}

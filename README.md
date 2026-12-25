@@ -20,11 +20,10 @@
 </div>
 
 <p align="center">
-  <img src="docs/screens/map.webp" width="200" alt="The map">
-  <img src="docs/screens/wilaya.webp" width="200" alt="My wilaya">
-  <img src="docs/screens/near.webp" width="200" alt="Pharmacies near you">
-  <img src="docs/screens/report.webp" width="200" alt="A water cut report">
-  <img src="docs/screens/emergency.webp" width="200" alt="Emergency">
+  <img src="docs/screens/map.webp" width="200" alt="The live map">
+  <img src="docs/screens/fires.webp" width="200" alt="Fires seen from space">
+  <img src="docs/screens/fire.webp" width="200" alt="One fire">
+  <img src="docs/screens/welcome.webp" width="200" alt="Welcome">
 </p>
 
 ---
