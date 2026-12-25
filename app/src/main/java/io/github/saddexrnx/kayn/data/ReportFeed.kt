@@ -20,7 +20,7 @@ import org.json.JSONObject
 enum class Refusal { SLOW, CONTACT, PLACE, GONE, DOWN, HERE, FAR, WORDS, BLOCKED }
 
 /** Reports and answers are only taken from close by. */
-const val NEAR_KM = 20.0
+const val NEAR_KM = 1.0
 class Refused(val why: Refusal) : IOException(why.name)
 
 /** The reports everybody can see. This phone is only known to the server by a random number. */

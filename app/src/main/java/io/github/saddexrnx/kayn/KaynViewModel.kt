@@ -232,7 +232,7 @@ class KaynViewModel(app: Application) : AndroidViewModel(app) {
         val mine = report.id in settings.mine
         val from = here
         if (!mine && from == null) throw Refused(Refusal.HERE)
-        if (!mine && from != null && distanceKm(from, report.at) > if (vote == "wrong") 50.0 else NEAR_KM) throw Refused(Refusal.FAR)
+        if (!mine && from != null && distanceKm(from, report.at) > NEAR_KM) throw Refused(Refusal.FAR)
         people.vote(report.id, vote, from)
         val before = settings.answered[report.id]
         settings.answered += report.id to vote

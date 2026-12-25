@@ -1,5 +1,5 @@
 -- Kayn: rules against fake reports. Run after reports.sql (it changes that file's functions, keeps the reports).
---  * You report and confirm only near where you are: 20 km, 50 km to say "this is wrong".
+--  * You report and confirm only where you are: within 1 km, also to say "this is wrong".
 --    The phone's position is checked and thrown away, never stored.
 --  * A phone whose reports were rejected before has its new ones held until somebody nearby confirms them.
 --  * The owner can hide a report, keep it ("it's real") or block the phone that wrote it, through the server only.
@@ -72,7 +72,7 @@ begin
     return json_build_object('error', 'contact');
   end if;
   if p_from_lat is null or p_from_lng is null then return json_build_object('error', 'here'); end if;
-  if radar.km(p_lat::numeric, p_lng::numeric, p_from_lat::numeric, p_from_lng::numeric) > 20 then
+  if radar.km(p_lat::numeric, p_lng::numeric, p_from_lat::numeric, p_from_lng::numeric) > 1 then
     return json_build_object('error', 'far');
   end if;
   perform pg_advisory_xact_lock(hashtextextended(p_device, 0));
@@ -111,7 +111,7 @@ end $$;
 drop function if exists public.radar_vote(text, text, uuid, text);
 create or replace function public.radar_vote(p_gate text, p_device text, p_id uuid, p_vote text, p_from_lat float8, p_from_lng float8)
 returns json language plpgsql security definer set search_path = '' as $$
-declare r radar.reports; reach double precision := case when p_vote = 'wrong' then 50 else 20 end;
+declare r radar.reports; reach double precision := 1;
 begin
   perform radar.check_gate(p_gate);
   if p_vote not in ('yes', 'over', 'wrong') then return json_build_object('error', 'vote'); end if;

@@ -467,7 +467,7 @@ const WORDS = {
 const PRIVACY = {
   en: ["Privacy", "Kayn asks for no account, no name and no phone number. Last updated 26 December 2026.", [
     ["On your phone only", "Your family contacts, medical card, alert history and settings never leave the phone. Settings → Delete my data removes them."],
-    ["Your position", "Used only while the app is open: to show what is near you and to check that you report or confirm close to the place (20 km). The server checks the distance and doesn't keep your position. Alerts work by the wilaya you choose, not by tracking you."],
+    ["Your position", "Used only while the app is open: to show what is near you and to check that you report or confirm close to the place (1 km). The server checks the distance and doesn't keep your position. Alerts work by the wilaya you choose, not by tracking you."],
     ["Reports you send", "Public: the kind, your short text, the place rounded to about 100 m, and the time. They disappear when they're over, and are deleted within 60 days at most. You can take yours back in the app."],
     ["A random number", "The app makes a random number so that a phone counts once. The server stores only a fingerprint of it that can't be turned back, and a daily fingerprint of the network address to stop abuse."],
     ["Who runs it", "The server runs on Cloudflare, the reports database on Supabase (in Ireland). Fires come from NASA, earthquakes from EMSC and USGS, weather from Open-Meteo, the map from OpenFreeMap and OpenStreetMap. None of them gets your name."],
@@ -476,7 +476,7 @@ const PRIVACY = {
   ]],
   fr: ["Confidentialité", "Kayn ne demande ni compte, ni nom, ni numéro de téléphone. Mise à jour : 26 décembre 2026.", [
     ["Uniquement sur votre téléphone", "Vos proches, votre fiche médicale, l'historique des alertes et vos réglages ne quittent jamais le téléphone. Réglages → Effacer mes données les supprime."],
-    ["Votre position", "Utilisée seulement quand l'application est ouverte : pour montrer ce qui est près de vous et vérifier que vous signalez ou confirmez près du lieu (20 km). Le serveur vérifie la distance et ne garde pas votre position. Les alertes suivent la wilaya que vous choisissez, sans vous suivre."],
+    ["Votre position", "Utilisée seulement quand l'application est ouverte : pour montrer ce qui est près de vous et vérifier que vous signalez ou confirmez près du lieu (1 km). Le serveur vérifie la distance et ne garde pas votre position. Les alertes suivent la wilaya que vous choisissez, sans vous suivre."],
     ["Vos signalements", "Publics : le type, votre court texte, le lieu arrondi à environ 100 m et l'heure. Ils disparaissent une fois terminés et sont effacés au plus tard après 60 jours. Vous pouvez retirer les vôtres dans l'application."],
     ["Un numéro au hasard", "L'application crée un numéro au hasard pour qu'un téléphone ne compte qu'une fois. Le serveur n'en garde qu'une empreinte impossible à inverser, ainsi qu'une empreinte quotidienne de l'adresse réseau contre les abus."],
     ["Qui fait tourner Kayn", "Le serveur est chez Cloudflare, la base des signalements chez Supabase (en Irlande). Les feux viennent de la NASA, les séismes de l'EMSC et de l'USGS, la météo d'Open-Meteo, la carte d'OpenFreeMap et OpenStreetMap. Aucun d'eux ne reçoit votre nom."],
@@ -485,7 +485,7 @@ const PRIVACY = {
   ]],
   ar: ["الخصوصية", "لا يطلب Kayn حسابًا ولا اسمًا ولا رقم هاتف. آخر تحديث: 26 ديسمبر 2026.", [
     ["في هاتفك فقط", "أرقام عائلتك وبطاقتك الطبية وسجل التنبيهات والإعدادات لا تغادر الهاتف أبدًا. الإعدادات ← حذف بياناتي يمحوها."],
-    ["موقعك", "يُستعمل فقط والتطبيق مفتوح: لعرض ما يحدث قربك وللتأكد من أنك تبلّغ أو تؤكد قرب المكان (20 كم). يتحقق الخادم من المسافة ولا يحتفظ بموقعك. التنبيهات حسب الولاية التي تختارها، دون تتبعك."],
+    ["موقعك", "يُستعمل فقط والتطبيق مفتوح: لعرض ما يحدث قربك وللتأكد من أنك تبلّغ أو تؤكد قرب المكان (1 كم). يتحقق الخادم من المسافة ولا يحتفظ بموقعك. التنبيهات حسب الولاية التي تختارها، دون تتبعك."],
     ["البلاغات التي ترسلها", "علنية: نوع البلاغ ونصك القصير والمكان بدقة 100 م تقريبًا والوقت. تختفي حين تنتهي وتُحذف بعد 60 يومًا على الأكثر. يمكنك سحب بلاغاتك من التطبيق."],
     ["رقم عشوائي", "ينشئ التطبيق رقمًا عشوائيًا حتى يُحسب كل هاتف مرة واحدة. لا يحفظ الخادم إلا بصمة منه لا يمكن عكسها، وبصمة يومية لعنوان الشبكة لمنع الإساءة."],
     ["من يشغّل Kayn", "الخادم على Cloudflare وقاعدة البلاغات على Supabase (في إيرلندا). الحرائق من ناسا، والزلازل من EMSC وUSGS، والطقس من Open-Meteo، والخريطة من OpenFreeMap وOpenStreetMap. لا أحد منهم يعرف اسمك."],
