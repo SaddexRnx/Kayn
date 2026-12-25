@@ -17,7 +17,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /** Why the server said no. */
-enum class Refusal { SLOW, CONTACT, PLACE, GONE, DOWN }
+enum class Refusal { SLOW, CONTACT, PLACE, GONE, DOWN, HERE, FAR, WORDS, BLOCKED }
+
+/** Reports and answers are only taken from close by. */
+const val NEAR_KM = 20.0
 class Refused(val why: Refusal) : IOException(why.name)
 
 /** The reports everybody can see. This phone is only known to the server by a random number. */
@@ -39,11 +42,14 @@ class ReportFeed(context: Context, private val settings: Settings) {
     }
 
     /** Returns the id, and whether the same thing had already been reported close by. */
-    suspend fun add(kind: ReportKind, text: String, at: LatLng): Pair<String, Boolean> =
-        post("reports", JSONObject().put("kind", kind.name).put("text", text).put("lat", at.lat).put("lng", at.lng))
+    suspend fun add(kind: ReportKind, text: String, at: LatLng, from: LatLng): Pair<String, Boolean> =
+        post("reports", JSONObject().put("kind", kind.name).put("text", text).put("lat", at.lat).put("lng", at.lng).put("fromLat", from.lat).put("fromLng", from.lng))
             .let { it.getString("id") to it.optBoolean("merged") }
 
-    suspend fun vote(id: String, vote: String) { post("votes", JSONObject().put("id", id).put("vote", vote)) }
+    /** [from] is where the phone is. The server checks the distance and keeps nothing of it. */
+    suspend fun vote(id: String, vote: String, from: LatLng?) {
+        post("votes", JSONObject().put("id", id).put("vote", vote).apply { if (from != null) put("fromLat", from.lat).put("fromLng", from.lng) })
+    }
 
     suspend fun remove(id: String) { post("remove", JSONObject().put("id", id)) }
 
@@ -61,6 +67,10 @@ class ReportFeed(context: Context, private val settings: Settings) {
             "contact" -> throw Refused(Refusal.CONTACT)
             "place" -> throw Refused(Refusal.PLACE)
             "gone" -> throw Refused(Refusal.GONE)
+            "here" -> throw Refused(Refusal.HERE)
+            "far" -> throw Refused(Refusal.FAR)
+            "words" -> throw Refused(Refusal.WORDS)
+            "blocked" -> throw Refused(Refusal.BLOCKED)
             else -> throw Refused(Refusal.DOWN)
         }
     }

@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import io.github.saddexrnx.kayn.KaynState
 import io.github.saddexrnx.kayn.core.LatLng
 import io.github.saddexrnx.kayn.core.ReportKind
+import io.github.saddexrnx.kayn.core.distanceKm
+import io.github.saddexrnx.kayn.data.NEAR_KM
+import io.github.saddexrnx.kayn.data.Refusal
 
 /** A report that is being written. It survives a look at the map. */
 @Stable
@@ -137,11 +140,16 @@ fun ReportPage(
                     QuietButton(s.t("On the map", "Sur la carte", "على الخريطة"), Sign.MAP, Modifier.weight(1.4f), onPlace)
                 }
                 if (draft.here) locationProblem(state, s)?.let { Note(it, Modifier.padding(top = 10.dp), Ink.gold.on) }
+                val mine = state.me?.takeIf { state.insideAlgeria == true }
+                if (!draft.here && at != null && mine != null && distanceKm(mine, at) > NEAR_KM) {
+                    Note(s.refusal(Refusal.FAR), Modifier.padding(top = 10.dp), Ink.gold.on)
+                }
             }
             Field(draft.text, s.t("Add a detail, if you want", "Ajoutez un détail (facultatif)", "أضف تفاصيل إن أردت"), { draft.text = it.take(300) }, lines = 3)
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
             state.refusal?.let { Note(s.refusal(it), color = Ink.ember.on) }
+            if (state.refusal == Refusal.HERE) QuietButton(s.t("Allow my position", "Autoriser ma position", "السماح بمعرفة موقعي"), Sign.LOCATE, Modifier.fillMaxWidth(), onLocate)
             MainButton(
                 if (state.sending) s.t("Sending", "Envoi en cours", "جارٍ الإرسال") else s.t("Share with everyone", "Publier pour tous", "انشر للجميع"),
                 Sign.CHECK, Modifier.fillMaxWidth(), enabled = kind != null && at != null && !state.sending,

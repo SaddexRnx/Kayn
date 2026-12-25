@@ -13,10 +13,11 @@ android {
     applicationId = "io.github.saddexrnx.kayn"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "3.0"
+    versionCode = 6
+    versionName = "3.1"
     buildConfigField("String", "SERVER", "\"https://radar-dz.saddexbinz.workers.dev\"")
-    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    // The copy people download is for phones only, which makes it much smaller. Test builds also run on a computer.
+    ndk { abiFilters += if (providers.gradleProperty("phones").isPresent) listOf("arm64-v8a", "armeabi-v7a") else listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
   }
 
   signingConfigs {
@@ -34,10 +35,11 @@ android {
 
   buildTypes {
     release {
-      isMinifyEnabled = true
-      isShrinkResources = true
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-      signingConfig = signingConfigs.findByName("release")
+      // Not shrunk during the beta: the code that people run is exactly the code that was tested.
+      isMinifyEnabled = false
+      // The beta is signed with the fixed test key, so each new beta installs over the last one.
+      // The Google Play version will have its own key, and needs one fresh install.
+      signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
     }
   }
   compileOptions {

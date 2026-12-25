@@ -278,6 +278,7 @@ fun KaynApp(model: KaynViewModel) {
                         onAnswer = { r, vote -> model.answer(r, vote) { if (vote != "yes") selected = null } },
                         onDelete = { r -> model.remove(r) { selected = null } },
                         onSafe = { selected = null; help = HelpPage.FAMILY; page = Page.EMERGENCY },
+                        onLocate = locate,
                     )
                 }
             }

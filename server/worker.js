@@ -9,7 +9,12 @@ const SATELLITES = { "NOAA-21": "VIIRS_NOAA21_NRT", "NOAA-20": "VIIRS_NOAA20_NRT
 // Main towns of the 69 wilayas, in the order of their codes.
 const LAT = "27.874,36.165,33.800,35.875,35.556,36.756,34.850,31.617,36.470,36.375,22.785,35.404,34.878,35.371,36.712,36.732,34.673,36.821,36.191,34.830,36.876,35.190,36.900,36.462,36.365,36.264,35.931,35.709,35.397,31.949,35.699,33.683,26.483,36.074,36.766,36.767,27.671,35.607,33.356,35.436,36.286,36.590,36.450,36.264,33.267,35.297,32.491,35.737,29.264,21.330,34.430,30.133,27.197,19.574,33.111,24.555,33.951,30.576,34.113,35.389,35.220,34.745,34.220,35.212,35.451,34.154,35.889,35.209,32.893";
 const LNG = "-0.294,1.335,2.865,7.114,6.174,5.084,5.728,-2.217,2.828,3.902,5.523,8.124,-1.315,1.317,4.046,3.087,3.263,5.763,5.414,0.152,6.909,-0.631,7.767,7.426,6.615,2.754,0.089,4.537,0.140,5.325,-0.636,1.019,8.467,4.761,3.477,8.314,-8.147,1.811,6.863,7.143,7.951,2.449,6.264,1.968,-0.317,-1.140,3.674,0.556,0.236,0.950,5.061,-2.166,2.479,5.768,6.070,9.485,5.922,2.884,2.102,5.366,5.710,8.060,-1.260,2.319,2.906,3.503,2.749,4.174,0.548";
-const AGENT = { "User-Agent": "RadarDZ-server/1.0 (+https://github.com/SaddexRnx)" };
+const AGENT = { "User-Agent": "Kayn-server/1.0 (+https://github.com/SaddexRnx)" };
+const HOME = "https://radar-dz.saddexbinz.workers.dev";
+const OWNER = "saddex_x"; // the Telegram name that may moderate, once
+// Uploads of the app are only taken from GitHub, from this repository, so no key is kept anywhere.
+const REPO_ID = "1351105695";
+const REPO_OWNER_ID = "90213503";
 
 // The address and the public key of the reports database. The key is made to be public: on its own it opens nothing.
 const DATABASE = "https://nxhwwrbzzylaxcmpeghs.supabase.co/rest/v1/rpc/";
@@ -24,19 +29,33 @@ export default {
       if (path === "/v1/reports") return change(request, env, addReport);
       if (path === "/v1/votes") return change(request, env, vote);
       if (path === "/v1/remove") return change(request, env, remove);
+      if (path === "/v1/telegram") return fromTelegram(request, env);
+      if (path === "/v1/upload") return upload(request, env);
       return json({ error: "not found" }, 404);
     }
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method" }, 405);
     if (path === "/v1/live") return stored("live", 60, request, env);
     if (path === "/v1/reports") return stored("reports", 20, request, env);
     if (path === "/v1/status") return status(env);
-    return new Response("Radar DZ", { status: path === "/" ? 200 : 404 });
+    if (path === "/kayn.apk") return apk(env);
+    if (path === "/") return page(request, env, "home");
+    if (path === "/privacy") return page(request, env, "privacy");
+    return new Response("Not found", { status: 404 });
   },
 
   async scheduled(event, env) {
     const now = new Date(event.scheduledTime);
-    if (event.cron === "*/2 * * * *") await syncReports(env, true);
-    else await refresh(env, now.getTime(), now.getUTCMinutes() < 15);
+    if (event.cron === "*/2 * * * *") {
+      await syncReports(env, true);
+      await tellOwner(env).catch(() => {});
+    } else {
+      await refresh(env, now.getTime(), now.getUTCMinutes() < 15);
+      // 20:00 in Algeria
+      if (now.getUTCHours() === 19 && now.getUTCMinutes() < 15) {
+        const admin = await env.STORE.get("tg-admin");
+        if (admin && env.TELEGRAM_TOKEN) await summary(env, admin).catch(() => {});
+      }
+    }
   },
 };
 
@@ -119,12 +138,170 @@ async function change(request, env, action) {
   }
 }
 
+// Where the phone is, only to check that it is close. The database checks the distance and keeps nothing of it.
+const from = (b) => (Number.isFinite(b.fromLat) && Number.isFinite(b.fromLng) ? { p_from_lat: b.fromLat, p_from_lng: b.fromLng } : { p_from_lat: null, p_from_lng: null });
 const addReport = (who, net, b) =>
-  typeof b.kind === "string" && Number.isFinite(b.lat) && Number.isFinite(b.lng)
-    ? database("radar_add", { ...who, p_net: net, p_kind: b.kind, p_body: String(b.text ?? ""), p_lat: b.lat, p_lng: b.lng })
-    : { error: "format" };
+  typeof b.kind !== "string" || !Number.isFinite(b.lat) || !Number.isFinite(b.lng) ? { error: "format" }
+    : rude(String(b.text ?? "")) ? { error: "words" }
+    : database("radar_add", { ...who, p_net: net, p_kind: b.kind, p_body: String(b.text ?? ""), p_lat: b.lat, p_lng: b.lng, ...from(b) });
 const vote = (who, net, b) =>
-  DEVICE.test(b.id ?? "") ? database("radar_vote", { ...who, p_id: b.id, p_vote: String(b.vote) }) : { error: "format" };
+  DEVICE.test(b.id ?? "") ? database("radar_vote", { ...who, p_id: b.id, p_vote: String(b.vote), ...from(b) }) : { error: "format" };
+
+// ---- Insults ----
+// Whole words only, so that "con" doesn't stop "contrôle" and "زب" doesn't stop "زبدة" or "زبون".
+const RUDE = new Set(("con conne connard connards connasse salope salopes salaud pute putes putain encule encules enculer merde batard batards " +
+  "fdp ntm nique niquer niker nik nikmok nikomok nikmouk pd tapette bouffon abruti zebi zeby zbi zeb tahan ta7an qahba kahba 9ahba 9a7ba " +
+  "qa7ba zamel zamal charmouta sharmouta fuck fucking shit bitch asshole motherfucker " +
+  "زب زبي زبك نيك نيكمك نيكومك طحان زامل الزامل عاهره منيوك شرموطه قحبه كحبه").split(" "));
+const RUDE_PARTS = ["قحب", "شرموط", "منيوك", "نيكمك", "نيكامك"];
+function rude(text) {
+  const t = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/(.)\1{2,}/gu, "$1$1");
+  return t.split(/[^\p{L}\p{N}]+/u).some((w) => RUDE.has(w) || RUDE.has(w.replace(/(.)\1+/gu, "$1"))) ||
+    RUDE_PARTS.some((p) => t.includes(p));
+}
+
+// ---- Telegram, for the owner only ----
+const KINDS = {
+  FIRE: "🔥 Feu", FLOOD: "🌊 Inondation", WEATHER: "🌧️ Météo", ROAD: "🚧 Route", ACCIDENT: "🚗 Accident", WATER: "💧 Coupure d'eau",
+  ELECTRICITY: "⚡ Coupure d'électricité", FUEL: "⛽ Carburant", PRODUCT: "🛒 Pénurie", PRICE: "💰 Prix", INFRASTRUCTURE: "🏚️ Dégâts", OTHER: "⚠️ Autre",
+};
+const html = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+async function telegram(env, method, body) {
+  const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (!answer.ok) throw new Error(`Telegram answered ${response.status}`); // never the address: it holds the key
+  return answer.result;
+}
+
+/** Tells Telegram where to send messages, again whenever the key changes. Returns the owner's chat, once known. */
+async function telegramReady(env) {
+  if (!env.TELEGRAM_TOKEN) return null;
+  const want = await fingerprint(env.TELEGRAM_TOKEN);
+  if ((await env.STORE.get("tg-hook")) !== want) {
+    const secret = hex(crypto.getRandomValues(new Uint8Array(24)));
+    await env.STORE.put("tg-secret", secret);
+    await telegram(env, "setWebhook", { url: HOME + "/v1/telegram", secret_token: secret, allowed_updates: ["message", "callback_query"] });
+    await env.STORE.put("tg-hook", want);
+  }
+  return env.STORE.get("tg-admin");
+}
+
+async function tellOwner(env) {
+  const admin = await telegramReady(env);
+  if (!admin) return;
+  for (const r of await database("radar_flagged", { p_gate: await gate(env) })) {
+    const why = r.held ? `Held: this phone had ${r.bad} rejected reports before.` : `${r.wrong} said "wrong", ${r.yes} said "me too".`;
+    await telegram(env, "sendMessage", {
+      chat_id: admin, parse_mode: "HTML", disable_web_page_preview: true,
+      text: `<b>${KINDS[r.kind] ?? r.kind}</b>${r.text ? "\n" + html(r.text) : ""}\n${why}\nhttps://maps.google.com/?q=${r.lat},${r.lng}`,
+      reply_markup: { inline_keyboard: [[
+        { text: "Hide", callback_data: "hide:" + r.id }, { text: "Block phone", callback_data: "block:" + r.id }, { text: "It's real", callback_data: "keep:" + r.id },
+      ]] },
+    });
+  }
+}
+
+async function summary(env, chat) {
+  const s = await database("radar_summary", { p_gate: await gate(env) });
+  await telegram(env, "sendMessage", {
+    chat_id: chat,
+    text: `Kayn, last 24 hours\nNew reports: ${s.new}\nConfirmed by others: ${s.confirmed}\nHidden: ${s.hidden}\nOpen now: ${s.open}\nNew phones: ${s.phones}\nBlocked phones: ${s.blocked}`,
+  });
+}
+
+async function fromTelegram(request, env) {
+  const secret = await env.STORE.get("tg-secret");
+  if (!secret || !env.TELEGRAM_TOKEN || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== secret) return new Response("no", { status: 403 });
+  const update = await request.json().catch(() => null);
+  const admin = await env.STORE.get("tg-admin");
+  try {
+    if (update?.message) {
+      const m = update.message;
+      const chat = String(m.chat.id);
+      if (!admin && m.chat.type === "private" && (m.from?.username ?? "").toLowerCase() === OWNER) {
+        await env.STORE.put("tg-admin", chat);
+        await telegram(env, "sendMessage", { chat_id: chat, text: "Kayn: doubtful reports will come here, with buttons. Send /summary for the last 24 hours, and you get it every evening at 20:00." });
+      } else if (chat === admin) {
+        if (String(m.text).startsWith("/summary")) await summary(env, chat);
+        else await telegram(env, "sendMessage", { chat_id: chat, text: "/summary: the last 24 hours" });
+      } else {
+        await telegram(env, "sendMessage", { chat_id: chat, text: "This bot is private." });
+      }
+    } else if (update?.callback_query) {
+      const c = update.callback_query;
+      const chat = String(c.message?.chat?.id);
+      const [action, id] = String(c.data).split(":");
+      if (chat !== admin || !DEVICE.test(id ?? "")) {
+        await telegram(env, "answerCallbackQuery", { callback_query_id: c.id });
+        return new Response("ok");
+      }
+      const done = await database("radar_mod", { p_gate: await gate(env), p_id: id, p_action: action });
+      const said = !done.ok ? "Already gone" : { hide: "Hidden", block: "Phone blocked, its reports hidden", keep: "Kept as real" }[action];
+      await telegram(env, "answerCallbackQuery", { callback_query_id: c.id, text: said });
+      await telegram(env, "editMessageReplyMarkup", {
+        chat_id: chat, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: "✓ " + said, callback_data: "done" }]] },
+      });
+      if (done.ok) await syncReports(env);
+    }
+  } catch {
+    // Telegram must get its "ok", or it sends the same message again and again.
+  }
+  return new Response("ok");
+}
+
+// ---- The app, for download ----
+async function apk(env) {
+  const info = await env.STORE.get("apk-info", "json");
+  const file = info && (await env.STORE.get("apk", "stream"));
+  if (!file) return new Response("Not ready yet", { status: 404 });
+  return new Response(file, {
+    headers: {
+      "Content-Type": "application/vnd.android.package-archive",
+      "Content-Disposition": `attachment; filename="Kayn-${info.version}.apk"`,
+      "Content-Length": String(info.size),
+      "Cache-Control": "public, max-age=300",
+    },
+  });
+}
+
+const fromBase64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+/** True only for a token that GitHub signed for the publish workflow of this repository, on a version tag. */
+async function fromGitHub(token) {
+  try {
+    const [head, body, signature] = token.split(".");
+    const h = JSON.parse(new TextDecoder().decode(fromBase64(head)));
+    const c = JSON.parse(new TextDecoder().decode(fromBase64(body)));
+    if (c.iss !== "https://token.actions.githubusercontent.com" || c.aud !== "kayn-upload" || h.alg !== "RS256") return false;
+    if (String(c.repository_id) !== REPO_ID || String(c.repository_owner_id) !== REPO_OWNER_ID) return false;
+    if (!String(c.ref).startsWith("refs/tags/v") || !String(c.workflow_ref).includes("/.github/workflows/publish.yml@")) return false;
+    if (!(c.exp * 1000 > Date.now())) return false;
+    const keys = await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks", { signal: AbortSignal.timeout(10_000) })).json();
+    const jwk = keys.keys.find((k) => k.kid === h.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromBase64(signature), new TextEncoder().encode(head + "." + body));
+  } catch {
+    return false;
+  }
+}
+
+async function upload(request, env) {
+  if (!(await fromGitHub((request.headers.get("Authorization") ?? "").replace(/^Bearer /, "")))) return json({ error: "who" }, 401);
+  const version = request.headers.get("X-Version") ?? "";
+  if (!/^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$/.test(version)) return json({ error: "version" }, 400);
+  const file = await request.arrayBuffer();
+  const start = new Uint8Array(file, 0, Math.min(2, file.byteLength));
+  if (file.byteLength < 1_000_000 || file.byteLength > 25 * 1024 * 1024 || start[0] !== 0x50 || start[1] !== 0x4b) return json({ error: "file" }, 400);
+  const sha = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", file)));
+  await env.STORE.put("apk", file);
+  await env.STORE.put("apk-info", JSON.stringify({ version, size: file.byteLength, sha, at: Date.now() }));
+  return json({ ok: true, sha });
+}
 const remove = (who, net, b) =>
   DEVICE.test(b.id ?? "") ? database("radar_remove", { ...who, p_id: b.id }) : { error: "format" };
 
@@ -215,3 +392,155 @@ async function read(name, url, as) {
 
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+
+// ---- The web pages: download and privacy ----
+const MARK = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 20V43C22 61 38 72 50 84C62 72 78 61 78 43V20" fill="none" stroke="currentColor" stroke-width="15"/><circle cx="50" cy="39" r="10.5" fill="#ff3d1f"/></svg>`;
+
+const WORDS = {
+  en: {
+    dir: "ltr", title: "Kayn: what's happening near you in Algeria",
+    lead: "What's happening near you, across Algeria",
+    sub: "Possible fires, earthquakes, weather warnings, and water cuts, power cuts and closed roads reported by people nearby. Free, no account, no ads.",
+    get: "Download for Android", soon: "The download will be here in a few minutes.",
+    facts: (i) => `Version ${i.version} · ${(i.size / 1048576).toFixed(0)} MB · Android 7 or newer`,
+    how: "How to install",
+    steps: ["Tap the button and open the downloaded file.", "If the phone asks, allow your browser to install unknown apps.", "If Play Protect warns you, tap “More details”, then “Install anyway”. Kayn isn't on Google Play yet."],
+    only: "Only download Kayn from this page.",
+    what: "Inside",
+    items: [
+      ["Possible fires", "Seen by NASA satellites, with their time. Not checked on the ground."],
+      ["Earthquakes", "The last 7 days, near and around Algeria."],
+      ["Weather", "Four days for the 69 wilayas, with heat, wind, rain, sand and tomorrow's fire risk."],
+      ["Reports by people", "Water, power, roads, accidents. Others nearby confirm or say it's wrong."],
+      ["Help near you", "Nearest hospital, pharmacy, police, gendarmerie and Civil Protection, also offline."],
+      ["Emergency", "1021, 1548, 1055, first aid, and a message to tell your family you're safe."],
+    ],
+    beta: "Beta", privacy: "Privacy", contact: "Problem or idea? Write on Telegram", lang: "Language",
+  },
+  fr: {
+    dir: "ltr", title: "Kayn : ce qui se passe près de chez vous en Algérie",
+    lead: "Ce qui se passe près de chez vous, partout en Algérie",
+    sub: "Feux possibles, séismes, alertes météo, et les coupures d'eau, d'électricité et routes fermées signalées par les habitants. Gratuit, sans compte, sans publicité.",
+    get: "Télécharger pour Android", soon: "Le téléchargement sera disponible dans quelques minutes.",
+    facts: (i) => `Version ${i.version} · ${(i.size / 1048576).toFixed(0)} Mo · Android 7 ou plus récent`,
+    how: "Installation",
+    steps: ["Appuyez sur le bouton puis ouvrez le fichier téléchargé.", "Si le téléphone le demande, autorisez votre navigateur à installer des applications inconnues.", "Si Play Protect vous avertit, touchez « Plus de détails » puis « Installer quand même ». Kayn n'est pas encore sur Google Play."],
+    only: "Téléchargez Kayn uniquement depuis cette page.",
+    what: "Ce que contient Kayn",
+    items: [
+      ["Feux possibles", "Vus par les satellites de la NASA, avec l'heure. Non vérifiés sur place."],
+      ["Séismes", "Les 7 derniers jours, en Algérie et autour."],
+      ["Météo", "Quatre jours pour les 69 wilayas : chaleur, vent, pluie, sable et risque d'incendie du lendemain."],
+      ["Signalements des habitants", "Eau, électricité, routes, accidents. Ceux qui sont à côté confirment ou démentent."],
+      ["L'aide près de vous", "Hôpital, pharmacie, police, gendarmerie et protection civile les plus proches, même hors ligne."],
+      ["Urgence", "1021, 1548, 1055, premiers secours, et un message pour rassurer votre famille."],
+    ],
+    beta: "Bêta", privacy: "Confidentialité", contact: "Un problème, une idée ? Écrivez sur Telegram", lang: "Langue",
+  },
+  ar: {
+    dir: "rtl", title: "Kayn: ما يحدث قربك في الجزائر",
+    lead: "ما يحدث قربك، في كل الجزائر",
+    sub: "حرائق محتملة وزلازل وتنبيهات الطقس، وانقطاع الماء والكهرباء والطرق المغلقة كما يبلّغ عنها الناس قربك. مجاني، دون حساب ودون إعلانات.",
+    get: "تحميل لأندرويد", soon: "سيكون التحميل متاحًا بعد دقائق.",
+    facts: (i) => `الإصدار ${i.version} · ${(i.size / 1048576).toFixed(0)} ميغابايت · أندرويد 7 أو أحدث`,
+    how: "طريقة التثبيت",
+    steps: ["اضغط على الزر ثم افتح الملف الذي نزل.", "إذا طلب الهاتف ذلك، اسمح للمتصفح بتثبيت التطبيقات غير المعروفة.", "إذا ظهر تحذير Play Protect، اضغط «مزيد من التفاصيل» ثم «التثبيت على أي حال». Kayn ليس على Google Play بعد."],
+    only: "لا تحمّل Kayn إلا من هذه الصفحة.",
+    what: "ماذا يوجد في Kayn",
+    items: [
+      ["حرائق محتملة", "ترصدها أقمار ناسا الصناعية مع وقت الرصد، ولم يتحقق منها أحد في الميدان."],
+      ["الزلازل", "آخر 7 أيام في الجزائر وما حولها."],
+      ["الطقس", "أربعة أيام للولايات الـ69: الحر والرياح والمطر والرمال وخطر الحرائق غدًا."],
+      ["بلاغات الناس", "الماء والكهرباء والطرق والحوادث. من هم قربك يؤكدون أو يقولون إنه خطأ."],
+      ["المساعدة قربك", "أقرب مستشفى وصيدلية وشرطة ودرك وحماية مدنية، حتى دون إنترنت."],
+      ["الطوارئ", "1021 و1548 و1055 والإسعافات الأولية، ورسالة تطمئن بها عائلتك."],
+    ],
+    beta: "تجريبي", privacy: "الخصوصية", contact: "مشكلة أو فكرة؟ اكتب لنا على تيليغرام", lang: "اللغة",
+  },
+};
+
+const PRIVACY = {
+  en: ["Privacy", "Kayn asks for no account, no name and no phone number. Last updated 26 December 2026.", [
+    ["On your phone only", "Your family contacts, medical card, alert history and settings never leave the phone. Settings → Delete my data removes them."],
+    ["Your position", "Used only while the app is open: to show what is near you and to check that you report or confirm close to the place (20 km). The server checks the distance and doesn't keep your position. Alerts work by the wilaya you choose, not by tracking you."],
+    ["Reports you send", "Public: the kind, your short text, the place rounded to about 100 m, and the time. They disappear when they're over, and are deleted within 60 days at most. You can take yours back in the app."],
+    ["A random number", "The app makes a random number so that a phone counts once. The server stores only a fingerprint of it that can't be turned back, and a daily fingerprint of the network address to stop abuse."],
+    ["Who runs it", "The server runs on Cloudflare, the reports database on Supabase (in Ireland). Fires come from NASA, earthquakes from EMSC and USGS, weather from Open-Meteo, the map from OpenFreeMap and OpenStreetMap. None of them gets your name."],
+    ["Moderation", "False or rude reports can be hidden and the phone that sent them blocked. Reports never name or accuse anyone."],
+    ["Contact", "Telegram: @Saddex_x"],
+  ]],
+  fr: ["Confidentialité", "Kayn ne demande ni compte, ni nom, ni numéro de téléphone. Mise à jour : 26 décembre 2026.", [
+    ["Uniquement sur votre téléphone", "Vos proches, votre fiche médicale, l'historique des alertes et vos réglages ne quittent jamais le téléphone. Réglages → Effacer mes données les supprime."],
+    ["Votre position", "Utilisée seulement quand l'application est ouverte : pour montrer ce qui est près de vous et vérifier que vous signalez ou confirmez près du lieu (20 km). Le serveur vérifie la distance et ne garde pas votre position. Les alertes suivent la wilaya que vous choisissez, sans vous suivre."],
+    ["Vos signalements", "Publics : le type, votre court texte, le lieu arrondi à environ 100 m et l'heure. Ils disparaissent une fois terminés et sont effacés au plus tard après 60 jours. Vous pouvez retirer les vôtres dans l'application."],
+    ["Un numéro au hasard", "L'application crée un numéro au hasard pour qu'un téléphone ne compte qu'une fois. Le serveur n'en garde qu'une empreinte impossible à inverser, ainsi qu'une empreinte quotidienne de l'adresse réseau contre les abus."],
+    ["Qui fait tourner Kayn", "Le serveur est chez Cloudflare, la base des signalements chez Supabase (en Irlande). Les feux viennent de la NASA, les séismes de l'EMSC et de l'USGS, la météo d'Open-Meteo, la carte d'OpenFreeMap et OpenStreetMap. Aucun d'eux ne reçoit votre nom."],
+    ["Modération", "Un signalement faux ou insultant peut être masqué et le téléphone qui l'a envoyé bloqué. Les signalements ne nomment et n'accusent jamais personne."],
+    ["Contact", "Telegram : @Saddex_x"],
+  ]],
+  ar: ["الخصوصية", "لا يطلب Kayn حسابًا ولا اسمًا ولا رقم هاتف. آخر تحديث: 26 ديسمبر 2026.", [
+    ["في هاتفك فقط", "أرقام عائلتك وبطاقتك الطبية وسجل التنبيهات والإعدادات لا تغادر الهاتف أبدًا. الإعدادات ← حذف بياناتي يمحوها."],
+    ["موقعك", "يُستعمل فقط والتطبيق مفتوح: لعرض ما يحدث قربك وللتأكد من أنك تبلّغ أو تؤكد قرب المكان (20 كم). يتحقق الخادم من المسافة ولا يحتفظ بموقعك. التنبيهات حسب الولاية التي تختارها، دون تتبعك."],
+    ["البلاغات التي ترسلها", "علنية: نوع البلاغ ونصك القصير والمكان بدقة 100 م تقريبًا والوقت. تختفي حين تنتهي وتُحذف بعد 60 يومًا على الأكثر. يمكنك سحب بلاغاتك من التطبيق."],
+    ["رقم عشوائي", "ينشئ التطبيق رقمًا عشوائيًا حتى يُحسب كل هاتف مرة واحدة. لا يحفظ الخادم إلا بصمة منه لا يمكن عكسها، وبصمة يومية لعنوان الشبكة لمنع الإساءة."],
+    ["من يشغّل Kayn", "الخادم على Cloudflare وقاعدة البلاغات على Supabase (في إيرلندا). الحرائق من ناسا، والزلازل من EMSC وUSGS، والطقس من Open-Meteo، والخريطة من OpenFreeMap وOpenStreetMap. لا أحد منهم يعرف اسمك."],
+    ["المراقبة", "يمكن إخفاء البلاغ الكاذب أو المسيء وحظر الهاتف الذي أرسله. البلاغات لا تذكر أحدًا بالاسم ولا تتهم أحدًا أبدًا."],
+    ["التواصل", "تيليغرام: ‎@Saddex_x"],
+  ]],
+};
+
+const STYLE = `:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--soft:light-dark(#555,#b5b5b5);--line:light-dark(#e2e2e2,#262626);--card:light-dark(#f3f3f3,#111);--red:#ff3d1f}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:17px/1.6 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}.w{max-width:1100px;margin:0 auto;padding:0 max(5vw,18px)}
+header{display:flex;align-items:center;gap:12px;padding:22px 0}header svg{width:38px;height:38px}header b{font-size:24px}
+.tag{font-size:13px;border:1.5px solid var(--ink);border-radius:99px;padding:1px 10px}header nav{margin-inline-start:auto;display:flex;gap:6px}
+header nav a{font-size:14px;text-decoration:none;padding:6px 10px;border-radius:99px}header nav a[aria-current]{background:var(--ink);color:var(--bg)}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center;padding:28px 0 56px}
+h1{font-size:clamp(34px,5.5vw,56px);line-height:1.08;margin:0 0 18px;font-weight:700}.sub{color:var(--soft);margin:0 0 28px;max-width:34em}
+.get{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:19px;padding:16px 28px;border-radius:18px;min-height:56px}
+.get:focus-visible{outline:3px solid var(--red);outline-offset:3px}.get[aria-disabled]{opacity:.45;pointer-events:none}.facts{color:var(--soft);font-size:14px;margin-top:12px}
+.art{aspect-ratio:1;max-width:420px;width:100%;justify-self:center;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,var(--card) 0 34%,transparent 34.5% 47%,var(--line) 47.5% 48%,transparent 48.5% 63%,var(--line) 63.5% 64%,transparent 64.5%)}
+.art svg{width:44%;height:44%}
+h2{font-size:26px;margin:0 0 18px}section{padding:44px 0;border-top:1px solid var(--line)}
+ol{margin:0;padding-inline-start:1.3em;display:grid;gap:10px}.only{margin-top:16px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.grid div{background:var(--card);border-radius:20px;padding:20px}
+.grid b{display:block;margin-bottom:4px}.grid span{color:var(--soft);font-size:15px}
+footer{padding:36px 0 48px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 24px;font-size:15px;color:var(--soft)}
+.sha{font-size:12px;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}.doc{max-width:720px;padding-bottom:40px}.doc h3{margin:28px 0 6px;font-size:19px}.doc p{margin:0;color:var(--soft)}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.art{max-width:240px;grid-row:1}}`;
+
+function pickLanguage(request) {
+  const asked = new URL(request.url).searchParams.get("lang");
+  if (WORDS[asked]) return asked;
+  // The first of the three that the browser names, Arabic when it names none.
+  const said = (request.headers.get("Accept-Language") ?? "").toLowerCase().split(",").map((x) => x.trim().slice(0, 2));
+  return said.find((x) => WORDS[x]) ?? "ar";
+}
+
+async function page(request, env, which) {
+  const l = pickLanguage(request);
+  const w = WORDS[l];
+  const info = which === "home" ? await env.STORE.get("apk-info", "json") : null;
+  const langs = ["ar", "fr", "en"].map((x) => `<a href="?lang=${x}"${x === l ? ' aria-current="true"' : ""} hreflang="${x}">${{ ar: "العربية", fr: "Français", en: "English" }[x]}</a>`).join("");
+  const top = `<header class="w"><a href="/?lang=${l}" style="display:flex;align-items:center;gap:12px;text-decoration:none">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
+  const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a>${info ? `<span class="sha">SHA-256 ${html(info.sha)}</span>` : ""}</footer>`;
+  let body;
+  if (which === "privacy") {
+    const [title, intro, parts] = PRIVACY[l];
+    body = `<main class="w doc"><h1>${title}</h1><p>${intro}</p>${parts.map(([h, p]) => `<h3>${h}</h3><p>${html(p)}</p>`).join("")}</main>`;
+  } else {
+    const button = info ? `<a class="get" href="/kayn.apk" download>${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
+      : `<a class="get" aria-disabled="true">${w.get}</a><div class="facts">${w.soon}</div>`;
+    body = `<main class="w"><div class="hero"><div><h1>${w.lead}</h1><p class="sub">${w.sub}</p>${button}</div><div class="art">${MARK}</div></div>
+<section><h2>${w.how}</h2><ol>${w.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="only">${w.only}</p></section>
+<section><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section></main>`;
+  }
+  const title = which === "privacy" ? `Kayn · ${PRIVACY[l][0]}` : w.title;
+  return new Response(`<!DOCTYPE html><html lang="${l}" dir="${w.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}">
+<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(MARK.replace('currentColor', '#000').replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg"'))}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>${STYLE}</style></head><body>${top}${body}${foot}</body></html>`, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=120", "Content-Language": l, Vary: "Accept-Language" },
+  });
+}
