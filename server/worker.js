@@ -40,6 +40,7 @@ export default {
     if (path === "/kayn.apk") return apk(env);
     if (path === "/") return page(request, env, "home");
     if (path === "/privacy") return page(request, env, "privacy");
+    if (path.startsWith("/shots/")) return shot(env, path.slice(7));
     return new Response("Not found", { status: 404 });
   },
 
@@ -421,6 +422,8 @@ const WORDS = {
       ["Emergency", "1021, 1548, 1055, first aid, and a message to tell your family you're safe."],
     ],
     beta: "Beta", privacy: "Privacy", contact: "Problem or idea? Write on Telegram", lang: "Language",
+    look: "A look inside", shots: ["The map, in Arabic", "Your wilaya", "Pharmacies near you", "A water cut, confirmed", "Emergency"],
+    trust: "Built against fake news", rules: ["Only people within 1 km can report or confirm.", "Each phone counts once. Five reports an hour at most.", "Three people saying “wrong” hide a report.", "Reports never name or accuse anyone."],
   },
   fr: {
     dir: "ltr", title: "Kayn : ce qui se passe près de chez vous en Algérie",
@@ -441,6 +444,8 @@ const WORDS = {
       ["Urgence", "1021, 1548, 1055, premiers secours, et un message pour rassurer votre famille."],
     ],
     beta: "Bêta", privacy: "Confidentialité", contact: "Un problème, une idée ? Écrivez sur Telegram", lang: "Langue",
+    look: "Aperçu", shots: ["La carte, en arabe", "Votre wilaya", "Les pharmacies près de vous", "Une coupure d'eau, confirmée", "Urgence"],
+    trust: "Conçu contre les fausses infos", rules: ["Seuls ceux qui sont à moins d'1 km peuvent signaler ou confirmer.", "Chaque téléphone compte une fois. Cinq signalements par heure au plus.", "Trois « faux » suffisent à masquer un signalement.", "Un signalement ne nomme et n'accuse jamais personne."],
   },
   ar: {
     dir: "rtl", title: "Kayn: ما يحدث قربك في الجزائر",
@@ -461,6 +466,8 @@ const WORDS = {
       ["الطوارئ", "1021 و1548 و1055 والإسعافات الأولية، ورسالة تطمئن بها عائلتك."],
     ],
     beta: "تجريبي", privacy: "الخصوصية", contact: "مشكلة أو فكرة؟ اكتب لنا على تيليغرام", lang: "اللغة",
+    look: "نظرة داخل التطبيق", shots: ["الخريطة بالعربية", "ولايتك", "الصيدليات القريبة منك", "انقطاع ماء مؤكَّد", "الطوارئ"],
+    trust: "مصمَّم ضد الأخبار الكاذبة", rules: ["لا يبلّغ أو يؤكد إلا من هو على بعد أقل من 1 كم.", "كل هاتف يُحسب مرة واحدة، وخمسة بلاغات في الساعة على الأكثر.", "ثلاثة أشخاص يقولون «خطأ» يكفون لإخفاء البلاغ.", "البلاغات لا تذكر أحدًا بالاسم ولا تتهم أحدًا."],
   },
 };
 
@@ -494,58 +501,87 @@ const PRIVACY = {
   ]],
 };
 
-const STYLE = `:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--soft:light-dark(#555,#b5b5b5);--line:light-dark(#e2e2e2,#262626);--card:light-dark(#f3f3f3,#111);--red:#ff3d1f}
-*{box-sizing:border-box;min-width:0}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:17px/1.6 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
-a{color:inherit}.w{max-width:1100px;margin:0 auto;padding:0 max(5vw,18px)}
-header{display:flex;align-items:center;gap:12px;padding:22px 0}header svg{width:38px;height:38px}header b{font-size:24px}
-.tag{font-size:13px;border:1.5px solid var(--ink);border-radius:99px;padding:1px 10px}header nav{margin-inline-start:auto;display:flex;gap:6px}
-header nav a{font-size:14px;text-decoration:none;padding:6px 10px;border-radius:99px}header nav a[aria-current]{background:var(--ink);color:var(--bg)}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center;padding:28px 0 56px}
-h1{font-size:clamp(34px,5.5vw,56px);line-height:1.08;margin:0 0 18px;font-weight:700}.sub{color:var(--soft);margin:0 0 28px;max-width:34em}
-.get{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:19px;padding:16px 28px;border-radius:18px;min-height:56px}
-.get:focus-visible{outline:3px solid var(--red);outline-offset:3px}.get[aria-disabled]{opacity:.45;pointer-events:none}.facts{color:var(--soft);font-size:14px;margin-top:12px}
-.art{aspect-ratio:1;max-width:420px;width:100%;justify-self:center;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,var(--card) 0 34%,transparent 34.5% 47%,var(--line) 47.5% 48%,transparent 48.5% 63%,var(--line) 63.5% 64%,transparent 64.5%)}
-.art svg{width:44%;height:44%}
-h2{font-size:26px;margin:0 0 18px}section{padding:44px 0;border-top:1px solid var(--line)}
-ol{margin:0;padding-inline-start:1.3em;display:grid;gap:10px}.only{margin-top:16px;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.grid div{background:var(--card);border-radius:20px;padding:20px}
-.grid b{display:block;margin-bottom:4px}.grid span{color:var(--soft);font-size:15px}
-footer{padding:36px 0 48px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 24px;font-size:15px;color:var(--soft)}
-.sha{font-size:12px;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}.doc{max-width:720px;padding-bottom:40px}.doc h3{margin:28px 0 6px;font-size:19px}.doc p{margin:0;color:var(--soft)}
-@media(max-width:760px){.hero{grid-template-columns:1fr}.art{max-width:240px;grid-row:1}}`;
+const SHOTS = ["map", "wilaya", "near", "report", "emergency"];
 
+async function shot(env, name) {
+  const key = name.replace(/\.webp$/, "");
+  const file = SHOTS.includes(key) && (await env.STORE.get("shot-" + key, "arrayBuffer"));
+  if (!file) return new Response("Not found", { status: 404 });
+  return new Response(file, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400" } });
+}
+
+const STYLE = `:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--soft:light-dark(#555,#b5b5b5);--line:light-dark(#e4e4e4,#262626);--card:light-dark(#f4f4f4,#111);--red:#ff3d1f;--frame:light-dark(#111,#2a2a2a)}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:17px/1.65 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}.w{max-width:1140px;margin:0 auto;padding-inline:max(5vw,20px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;padding-top:max(32px,calc(env(safe-area-inset-top,0px) + 20px));padding-bottom:20px}
+header svg{width:40px;height:40px}header b{font-size:25px}.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.tag{font-size:13px;border:1.5px solid var(--ink);border-radius:99px;padding:1px 10px}header nav{margin-inline-start:auto;display:flex;gap:4px;background:var(--card);border-radius:99px;padding:4px}
+header nav a{font-size:14px;text-decoration:none;padding:7px 12px;border-radius:99px}header nav a[aria-current]{background:var(--ink);color:var(--bg)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center;padding:48px 0 72px}
+h1{font-size:clamp(36px,5.6vw,60px);line-height:1.08;margin:0 0 20px;font-weight:700}.sub{color:var(--soft);margin:0 0 32px;max-width:32em;font-size:18px}
+.get{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:19px;padding:17px 30px;border-radius:18px;min-height:58px;transition:transform .2s}
+.get:hover{transform:translateY(-2px)}.get:focus-visible{outline:3px solid var(--red);outline-offset:3px}.get[aria-disabled]{opacity:.45;pointer-events:none}
+.get svg{width:22px;height:22px}.facts{color:var(--soft);font-size:14px;margin-top:14px}
+.stage{position:relative;height:560px}.rings{position:absolute;inset:6% 4%;border-radius:50%;background:radial-gradient(circle,transparent 0 30%,var(--line) 30.3% 30.8%,transparent 31.2% 52%,var(--line) 52.3% 52.8%,transparent 53.2% 74%,var(--line) 74.3% 74.8%,transparent 75.2%)}
+.ping{position:absolute;inset:6% 4%;border-radius:50%;border:2px solid var(--red);opacity:0;animation:ping 3.6s ease-out infinite}.ping+.ping{animation-delay:1.8s}
+@keyframes ping{0%{transform:scale(.3);opacity:.55}100%{transform:scale(1);opacity:0}}
+.phone{position:absolute;width:236px;aspect-ratio:9/19.5;border-radius:34px;background:var(--frame);padding:9px;box-shadow:0 30px 60px -20px rgba(0,0,0,.45)}
+.phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:26px;background:var(--card)}
+.p1{inset-inline-start:8%;top:40px;transform:rotate(-6deg);animation:float 7s ease-in-out infinite}.p2{inset-inline-end:6%;top:0;z-index:1;animation:float 7s ease-in-out -3.5s infinite}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -14px}}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.15;margin:0 0 24px}section{padding:64px 0;border-top:1px solid var(--line)}
+.gallery{display:flex;gap:22px;overflow-x:auto;padding:8px 2px 26px;scroll-snap-type:x mandatory}.gallery figure{margin:0;flex:none;width:228px;scroll-snap-align:start}
+.gallery .phone{position:static;width:100%;box-shadow:0 18px 40px -22px rgba(0,0,0,.5)}.gallery figcaption{margin-top:14px;font-weight:600;text-align:center}
+ol{margin:0;padding-inline-start:1.3em;display:grid;gap:12px}.only{margin-top:18px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.grid div{background:var(--card);border-radius:22px;padding:22px}
+.grid b{display:block;margin-bottom:4px}.grid span{color:var(--soft);font-size:15px}
+.rules{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}.rules li{border:1.5px solid var(--line);border-radius:22px;padding:22px;font-weight:600}
+.rules li::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--red);margin-bottom:12px}
+footer{margin-top:24px;padding-top:40px;padding-bottom:max(56px,calc(env(safe-area-inset-bottom,0px) + 40px));border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px 26px;font-size:15px;color:var(--soft)}
+.sha{font-size:12px;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate;flex-basis:100%}.doc{max-width:720px;padding-top:24px;padding-bottom:56px}.doc h3{margin:30px 0 6px;font-size:19px}.doc p{margin:0;color:var(--soft)}
+.up{animation:up .8s cubic-bezier(.2,.7,.2,1) both}.up:nth-child(2){animation-delay:.1s}.up:nth-child(3){animation-delay:.2s}.up:nth-child(4){animation-delay:.3s}
+@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)}.reveal.seen{opacity:1;transform:none}
+@media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:24px;gap:24px}.stage{height:440px;order:-1}.phone{width:190px}.p1{inset-inline-start:4%}.p2{inset-inline-end:4%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}`;
+
+// Arabic first for everybody. French and English stay one tap away.
 function pickLanguage(request) {
   const asked = new URL(request.url).searchParams.get("lang");
-  if (WORDS[asked]) return asked;
-  // The first of the three that the browser names, Arabic when it names none.
-  const said = (request.headers.get("Accept-Language") ?? "").toLowerCase().split(",").map((x) => x.trim().slice(0, 2));
-  return said.find((x) => WORDS[x]) ?? "ar";
+  return WORDS[asked] ? asked : "ar";
 }
+
+const DOWN = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>`;
+const REVEAL = `<script>{const o=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target.classList.add("seen");o.unobserve(x.target)}}),{threshold:.15});document.querySelectorAll(".reveal").forEach(el=>o.observe(el))}</script>`;
 
 async function page(request, env, which) {
   const l = pickLanguage(request);
   const w = WORDS[l];
   const info = which === "home" ? await env.STORE.get("apk-info", "json") : null;
   const langs = ["ar", "fr", "en"].map((x) => `<a href="?lang=${x}"${x === l ? ' aria-current="true"' : ""} hreflang="${x}">${{ ar: "العربية", fr: "Français", en: "English" }[x]}</a>`).join("");
-  const top = `<header class="w"><a href="/?lang=${l}" style="display:flex;align-items:center;gap:12px;text-decoration:none">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
-  const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a>${info ? `<span class="sha">SHA-256 ${html(info.sha)}</span>` : ""}</footer>`;
+  const top = `<header class="w"><a class="brand" href="/?lang=${l}">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
+  const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a><span>© 2026 Kayn</span>${info ? `<span class="sha">SHA-256 ${html(info.sha)}</span>` : ""}</footer>`;
+  const phone = (name, alt, cls = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" loading="lazy" width="440" height="953"></div>`;
   let body;
   if (which === "privacy") {
     const [title, intro, parts] = PRIVACY[l];
-    body = `<main class="w doc"><h1>${title}</h1><p>${intro}</p>${parts.map(([h, p]) => `<h3>${h}</h3><p>${html(p)}</p>`).join("")}</main>`;
+    body = `<main class="w doc"><h1 class="up">${title}</h1><p class="up">${intro}</p>${parts.map(([h, p]) => `<h3>${h}</h3><p>${html(p)}</p>`).join("")}</main>`;
   } else {
-    const button = info ? `<a class="get" href="/kayn.apk" download>${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
-      : `<a class="get" aria-disabled="true">${w.get}</a><div class="facts">${w.soon}</div>`;
-    body = `<main class="w"><div class="hero"><div><h1>${w.lead}</h1><p class="sub">${w.sub}</p>${button}</div><div class="art">${MARK}</div></div>
-<section><h2>${w.how}</h2><ol>${w.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="only">${w.only}</p></section>
-<section><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section></main>`;
+    const button = info ? `<a class="get" href="/kayn.apk" download>${DOWN}${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
+      : `<a class="get" aria-disabled="true">${DOWN}${w.get}</a><div class="facts">${w.soon}</div>`;
+    body = `<main class="w"><div class="hero"><div><h1 class="up">${w.lead}</h1><p class="sub up">${w.sub}</p><div class="up">${button}</div></div>
+<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("map", w.shots[0], "p1")}${phone("near", w.shots[2], "p2")}</div></div>
+<section class="reveal"><h2>${w.look}</h2><div class="gallery">${SHOTS.map((s, i) => `<figure>${phone(s, w.shots[i])}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
+<section class="reveal"><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section>
+<section class="reveal"><h2>${w.trust}</h2><ul class="rules">${w.rules.map((x) => `<li>${x}</li>`).join("")}</ul></section>
+<section class="reveal"><h2>${w.how}</h2><ol>${w.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="only">${w.only}</p></section></main>`;
   }
   const title = which === "privacy" ? `Kayn · ${PRIVACY[l][0]}` : w.title;
-  return new Response(`<!DOCTYPE html><html lang="${l}" dir="${w.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}">
+  return new Response(`<!DOCTYPE html><html lang="${l}" dir="${w.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}"><meta property="og:image" content="https://kayn.sdxrnx.xyz/shots/map.webp"><meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(MARK.replace('currentColor', '#000').replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg"'))}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-<style>${STYLE}</style></head><body>${top}${body}${foot}</body></html>`, {
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=120", "Content-Language": l, Vary: "Accept-Language" },
+<style>${STYLE}</style></head><body>${top}${body}${foot}${which === "home" ? REVEAL : ""}</body></html>`, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=120", "Content-Language": l },
   });
 }
