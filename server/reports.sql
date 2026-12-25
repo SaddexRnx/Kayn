@@ -1,4 +1,4 @@
--- Radar DZ public reports.
+-- Kayn public reports.
 -- The tables live in a schema that the API can't see. The server reaches them only through the
 -- five functions at the end, and only with its own secret ("gate"). Phones never talk to the database.
 create schema if not exists radar;

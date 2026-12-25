@@ -6,11 +6,11 @@ plugins {
 val uploadKey = providers.environmentVariable("KEYSTORE_PATH").orNull
 
 android {
-  namespace = "io.github.saddexrnx.radardz"
+  namespace = "io.github.saddexrnx.kayn"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "io.github.saddexrnx.kayen"
+    applicationId = "io.github.saddexrnx.kayn"
     minSdk = 24
     targetSdk = 36
     versionCode = 5
