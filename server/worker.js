@@ -298,6 +298,15 @@ async function fromGitHub(token) {
 
 async function upload(request, env) {
   if (!(await fromGitHub((request.headers.get("Authorization") ?? "").replace(/^Bearer /, "")))) return json({ error: "who" }, 401);
+  const name = request.headers.get("X-Shot");
+  if (name !== null) {
+    // A screenshot for the download page: one of the known names, a WebP image, small.
+    const file = new Uint8Array(await request.arrayBuffer());
+    const webp = file.length > 12 && new TextDecoder().decode(file.subarray(0, 4)) === "RIFF" && new TextDecoder().decode(file.subarray(8, 12)) === "WEBP";
+    if (!SHOTS.includes(name) || !webp || file.length > 300_000) return json({ error: "file" }, 400);
+    await env.STORE.put("shot-" + name, file);
+    return json({ ok: true });
+  }
   const version = request.headers.get("X-Version") ?? "";
   if (!/^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$/.test(version)) return json({ error: "version" }, 400);
   const file = await request.arrayBuffer();
@@ -422,7 +431,7 @@ const WORDS = {
       ["Emergency", "1021, 1548, 1055, first aid, and a message to tell your family you're safe."],
     ],
     beta: "Beta", privacy: "Privacy", contact: "Problem or idea? Write on Telegram", lang: "Language",
-    look: "A look inside", shots: ["The map, in Arabic", "Your wilaya", "Pharmacies near you", "A water cut, confirmed", "Emergency"],
+    look: "A look inside", shots: ["The live map", "Fires seen from space", "One fire, with its source", "No account needed"],
     trust: "Built against fake news", rules: ["Only people within 1 km can report or confirm.", "Each phone counts once. Five reports an hour at most.", "Three people saying “wrong” hide a report.", "Reports never name or accuse anyone."],
   },
   fr: {
@@ -444,7 +453,7 @@ const WORDS = {
       ["Urgence", "1021, 1548, 1055, premiers secours, et un message pour rassurer votre famille."],
     ],
     beta: "Bêta", privacy: "Confidentialité", contact: "Un problème, une idée ? Écrivez sur Telegram", lang: "Langue",
-    look: "Aperçu", shots: ["La carte, en arabe", "Votre wilaya", "Les pharmacies près de vous", "Une coupure d'eau, confirmée", "Urgence"],
+    look: "Aperçu", shots: ["La carte en direct", "Les feux vus de l'espace", "Un feu, avec sa source", "Sans compte"],
     trust: "Conçu contre les fausses infos", rules: ["Seuls ceux qui sont à moins d'1 km peuvent signaler ou confirmer.", "Chaque téléphone compte une fois. Cinq signalements par heure au plus.", "Trois « faux » suffisent à masquer un signalement.", "Un signalement ne nomme et n'accuse jamais personne."],
   },
   ar: {
@@ -466,7 +475,7 @@ const WORDS = {
       ["الطوارئ", "1021 و1548 و1055 والإسعافات الأولية، ورسالة تطمئن بها عائلتك."],
     ],
     beta: "تجريبي", privacy: "الخصوصية", contact: "مشكلة أو فكرة؟ اكتب لنا على تيليغرام", lang: "اللغة",
-    look: "نظرة داخل التطبيق", shots: ["الخريطة بالعربية", "ولايتك", "الصيدليات القريبة منك", "انقطاع ماء مؤكَّد", "الطوارئ"],
+    look: "نظرة داخل التطبيق", shots: ["الخريطة المباشرة", "الحرائق كما تراها الأقمار الصناعية", "حريق واحد بمصدره", "دون حساب"],
     trust: "مصمَّم ضد الأخبار الكاذبة", rules: ["لا يبلّغ أو يؤكد إلا من هو على بعد أقل من 1 كم.", "كل هاتف يُحسب مرة واحدة، وخمسة بلاغات في الساعة على الأكثر.", "ثلاثة أشخاص يقولون «خطأ» يكفون لإخفاء البلاغ.", "البلاغات لا تذكر أحدًا بالاسم ولا تتهم أحدًا."],
   },
 };
@@ -501,7 +510,7 @@ const PRIVACY = {
   ]],
 };
 
-const SHOTS = ["map", "wilaya", "near", "report", "emergency"];
+const SHOTS = ["map", "fires", "fire", "welcome"];
 
 async function shot(env, name) {
   const key = name.replace(/\.webp$/, "");
@@ -526,6 +535,7 @@ h1{font-size:clamp(36px,5.6vw,60px);line-height:1.08;margin:0 0 20px;font-weight
 .ping{position:absolute;inset:6% 4%;border-radius:50%;border:2px solid var(--red);opacity:0;animation:ping 3.6s ease-out infinite}.ping+.ping{animation-delay:1.8s}
 @keyframes ping{0%{transform:scale(.3);opacity:.55}100%{transform:scale(1);opacity:0}}
 .phone{position:absolute;width:236px;aspect-ratio:9/19.5;border-radius:34px;background:var(--frame);padding:9px;box-shadow:0 30px 60px -20px rgba(0,0,0,.45)}
+.phone.none,.gallery figure:has(.none){display:none}.gallery:not(:has(figure:not(:has(.none)))){display:none}.reveal:has(.gallery:not(:has(figure:not(:has(.none))))){display:none}
 .phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:26px;background:var(--card)}
 .p1{inset-inline-start:8%;top:40px;transform:rotate(-6deg);animation:float 7s ease-in-out infinite}.p2{inset-inline-end:6%;top:0;z-index:1;animation:float 7s ease-in-out -3.5s infinite}
 @keyframes float{0%,100%{translate:0 0}50%{translate:0 -14px}}
@@ -561,7 +571,7 @@ async function page(request, env, which) {
   const langs = ["ar", "fr", "en"].map((x) => `<a href="?lang=${x}"${x === l ? ' aria-current="true"' : ""} hreflang="${x}">${{ ar: "العربية", fr: "Français", en: "English" }[x]}</a>`).join("");
   const top = `<header class="w"><a class="brand" href="/?lang=${l}">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
   const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a><span>© 2026 Kayn</span>${info ? `<span class="sha">SHA-256 ${html(info.sha)}</span>` : ""}</footer>`;
-  const phone = (name, alt, cls = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" loading="lazy" width="440" height="953"></div>`;
+  const phone = (name, alt, cls = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" width="420" height="933" onerror="this.closest('.phone').classList.add('none')"></div>`;
   let body;
   if (which === "privacy") {
     const [title, intro, parts] = PRIVACY[l];
@@ -570,7 +580,7 @@ async function page(request, env, which) {
     const button = info ? `<a class="get" href="/kayn.apk" download>${DOWN}${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
       : `<a class="get" aria-disabled="true">${DOWN}${w.get}</a><div class="facts">${w.soon}</div>`;
     body = `<main class="w"><div class="hero"><div><h1 class="up">${w.lead}</h1><p class="sub up">${w.sub}</p><div class="up">${button}</div></div>
-<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("map", w.shots[0], "p1")}${phone("near", w.shots[2], "p2")}</div></div>
+<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("map", w.shots[0], "p1")}${phone("fire", w.shots[2], "p2")}</div></div>
 <section class="reveal"><h2>${w.look}</h2><div class="gallery">${SHOTS.map((s, i) => `<figure>${phone(s, w.shots[i])}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
 <section class="reveal"><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section>
 <section class="reveal"><h2>${w.trust}</h2><ul class="rules">${w.rules.map((x) => `<li>${x}</li>`).join("")}</ul></section>
