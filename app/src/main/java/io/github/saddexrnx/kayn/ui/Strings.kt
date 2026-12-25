@@ -200,9 +200,9 @@ class Strings(
             "يحتاج Kayn إلى موقعك ليتأكد أنك قريب من المكان، ولا يحفظه.",
         )
         Refusal.FAR -> t(
-            "This is more than 20 km from you. Only people nearby can report or confirm.",
-            "C'est à plus de 20 km de vous. Seuls ceux qui sont sur place peuvent signaler ou confirmer.",
-            "هذا المكان يبعد عنك أكثر من 20 كم. لا يبلّغ أو يؤكد إلا من هو قريب.",
+            "This is more than 1 km from you. Only people who are there can report or confirm.",
+            "C'est à plus d'1 km de vous. Seuls ceux qui sont sur place peuvent signaler ou confirmer.",
+            "هذا المكان يبعد عنك أكثر من 1 كم. لا يبلّغ أو يؤكد إلا من هو في المكان.",
         )
         Refusal.WORDS -> t("Please write it without insults.", "Merci d'écrire sans insultes.", "اكتبه من فضلك دون شتائم.")
         Refusal.BLOCKED -> t(
