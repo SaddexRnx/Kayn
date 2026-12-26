@@ -75,21 +75,21 @@ object Ink {
     val onEmber get() = palette.onEmber
 }
 
-/** Readex Pro has Arabic and Latin letters of one family (SIL Open Font License, see assets/licenses). */
-private val readex = FontFamily(
-    Font(R.font.readex_regular, FontWeight.Normal),
-    Font(R.font.readex_medium, FontWeight.Medium),
-    Font(R.font.readex_semibold, FontWeight.SemiBold),
-    Font(R.font.readex_bold, FontWeight.Bold),
+/** IBM Plex Sans Arabic has Arabic and Latin letters of one family (SIL Open Font License, see assets/licenses). */
+private val plex = FontFamily(
+    Font(R.font.plex_regular, FontWeight.Normal),
+    Font(R.font.plex_medium, FontWeight.Medium),
+    Font(R.font.plex_semibold, FontWeight.SemiBold),
+    Font(R.font.plex_bold, FontWeight.Bold),
 )
 
 private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = readex, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+    TextStyle(fontFamily = plex, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
 
 private val type = Typography(
-    headlineLarge = style(29, 37, FontWeight.SemiBold),
-    headlineMedium = style(25, 32, FontWeight.SemiBold),
-    titleLarge = style(19, 26, FontWeight.SemiBold),
+    headlineLarge = style(27, 38, FontWeight.SemiBold),
+    headlineMedium = style(23, 32, FontWeight.SemiBold),
+    titleLarge = style(18, 26, FontWeight.SemiBold),
     titleMedium = style(16, 23, FontWeight.SemiBold),
     bodyLarge = style(16, 24),
     bodyMedium = style(14, 21),

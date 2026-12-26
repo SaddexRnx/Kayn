@@ -13,8 +13,8 @@ android {
     applicationId = "io.github.saddexrnx.kayn"
     minSdk = 24
     targetSdk = 36
-    versionCode = 7
-    versionName = "3.2"
+    versionCode = 8
+    versionName = "3.3"
     buildConfigField("String", "SERVER", "\"https://radar-dz.saddexbinz.workers.dev\"")
     // The copy people download is for phones only, which makes it much smaller. Test builds also run on a computer.
     ndk { abiFilters += if (providers.gradleProperty("phones").isPresent) listOf("arm64-v8a", "armeabi-v7a") else listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

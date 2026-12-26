@@ -235,7 +235,7 @@ fun SettingsPage(
             Note(sat.newest?.let { "${sat.name}: ${clock(context, it, s)}" } ?: s.noDataFrom(sat.name))
         }
         Text(
-            "NASA FIRMS, NASA GIBS\nEMSC, USGS\nWeather data by Open-Meteo.com (CC BY 4.0), CAMS\nOpenFreeMap © OpenMapTiles, data from © OpenStreetMap contributors\nGeoNames, Natural Earth\nReadex Pro (SIL Open Font License)",
+            "NASA FIRMS, NASA GIBS\nEMSC, USGS\nWeather data by Open-Meteo.com (CC BY 4.0), CAMS\nOpenFreeMap © OpenMapTiles, data from © OpenStreetMap contributors\nGeoNames, Natural Earth\nIBM Plex Sans Arabic (SIL Open Font License)",
             Modifier.padding(top = 10.dp), color = Ink.soft,
             style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
         )
