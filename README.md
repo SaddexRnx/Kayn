@@ -1,3 +1,5 @@
+<p align="center"><b>English</b> · <a href="README.ar.md">العربية</a> · <a href="README.fr.md">Français</a></p>
+
 <div align="center">
 
 <img src="docs/logo.svg" width="96" height="96" alt="Kayn logo">
@@ -20,10 +22,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screens/map.webp" width="200" alt="The live map">
-  <img src="docs/screens/fires.webp" width="200" alt="Fires seen from space">
-  <img src="docs/screens/fire.webp" width="200" alt="One fire">
-  <img src="docs/screens/welcome.webp" width="200" alt="Welcome">
+  <img src="docs/posts/intro.webp" width="32%" alt="Know what is happening around you: the live map">
+  <img src="docs/posts/day-and-night.webp" width="32%" alt="The map in light and dark">
+  <img src="docs/posts/emergency.webp" width="32%" alt="Emergency numbers and first aid">
+</p>
+<p align="center">
+  <img src="docs/posts/report.webp" width="32%" alt="Report what you see">
+  <img src="docs/posts/alerts.webp" width="32%" alt="Alerts for your wilaya">
+  <img src="docs/posts/settings.webp" width="32%" alt="Language, theme and text size">
 </p>
 
 ---
@@ -65,13 +71,25 @@ A map that anyone can write on is only useful if people can trust it. Every repo
 
 No account, no name, no phone number, no ads, no trackers. Your position is used on the phone, and it is sent only when you make or answer a report, to check the 1 km rule. Reports disappear by themselves after a few hours. Read the full [privacy page](https://kayn.sdxrnx.xyz/privacy).
 
+## Technology
+
+| Part | What it uses |
+| --- | --- |
+| **App** | Kotlin, Jetpack Compose, Material 3, WorkManager for the hourly alerts, OkHttp |
+| **Map** | MapLibre with OpenFreeMap and OpenStreetMap, plus NASA GIBS for the photo from space |
+| **Server** | Cloudflare Workers and KV, plain JavaScript, no framework |
+| **Reports** | Supabase (PostgreSQL). The rules are written in SQL functions |
+| **Data** | NASA FIRMS (fires), EMSC and USGS (earthquakes), Open-Meteo (weather, dust) |
+| **Moderation** | Telegram bot |
+| **Build** | Gradle and GitHub Actions |
+
 ## How it works
 
 ```mermaid
 flowchart LR
   NASA[NASA FIRMS] --> S
-  USGS[Earthquakes] --> S
-  W[Weather] --> S
+  Q[EMSC and USGS<br/>earthquakes] --> S
+  W[Open-Meteo<br/>weather] --> S
   S[Kayn server<br/>Cloudflare Worker] <--> DB[(Reports<br/>Supabase)]
   S <--> A[Kayn app<br/>Android]
   S --> T[Moderator<br/>Telegram]
@@ -116,6 +134,16 @@ Secrets on the worker: `FIRMS_MAP_KEY` (NASA) and, for moderation, `TELEGRAM_TOK
 | `app/…/data/` | Downloads, reports, settings, location, hourly alerts |
 | `app/…/ui/` | Map, screens and the three languages |
 | `server/` | The server and the database |
+
+## Contributing
+
+You can fix something, translate it better, or build a new feature:
+
+1. Fork the repository and make a branch.
+2. Make your change, then run `./gradlew testDebugUnitTest`.
+3. Open a pull request and say what it changes and why.
+
+Good places to start: better Arabic or French wording, missing hospitals and pharmacies, and tests on older phones.
 
 ## Feedback
 
