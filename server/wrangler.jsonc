@@ -1,0 +1,13 @@
+{
+  // Deploy with: npx wrangler deploy
+  // The NASA key is a secret, never a line in this file: npx wrangler secret put FIRMS_MAP_KEY
+  "name": "radar-dz",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "account_id": "336372b4265dcbd66adbca2c35dd604c",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/15 * * * *", "*/2 * * * *"] },
+  "kv_namespaces": [{ "binding": "STORE", "id": "2298c1b40f944132bd5371cbc8f7ec09" }],
+  "observability": { "enabled": true }
+}

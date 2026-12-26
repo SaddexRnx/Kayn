@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "RADAR DZ"
+rootProject.name = "Kayn"
 
 include(":app")

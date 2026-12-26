@@ -1,0 +1,68 @@
+name: Publish
+
+# Puts a tagged version on the download page. The server takes the file only with a token that GitHub
+# signs for this workflow, on a version tag, so no key is kept anywhere.
+# A tag that ends in -shots (v3.1-shots) only updates the pictures, and leaves the app as it is.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+      - name: Test and build
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        env:
+          KAYN_KEY: ${{ secrets.KAYN_KEY }} # password:keystore, the second part in base64
+        run: |
+          [ -n "$KAYN_KEY" ] || { echo "::error::The KAYN_KEY secret is missing"; exit 1; }
+          export KEYSTORE_PATH=$RUNNER_TEMP/kayn.jks STORE_PASSWORD="${KAYN_KEY%%:*}"
+          echo "::add-mask::$STORE_PASSWORD"
+          printf %s "${KAYN_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH"
+          unset KAYN_KEY
+          ./gradlew testDebugUnitTest assembleRelease -Pphones --no-daemon --no-configuration-cache --stacktrace
+          rm -f "$KEYSTORE_PATH"
+      - name: Check the version
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        run: grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+      - name: Check the key
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -qi "b1fcdf3e0ae0bb155cedce7e9e84ab0fc28f388d048dd34dfd30e61a93222f29" certs.txt
+      - name: Upload to the download page
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          ls -la $APK && sha256sum $APK
+          TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kayn-upload" | jq -r .value)
+          curl -fsS -X POST --data-binary @$APK -H "Authorization: Bearer $TOKEN" -H "X-Version: ${GITHUB_REF_NAME#v}" \
+            -H "Content-Type: application/vnd.android.package-archive" https://radar-dz.saddexbinz.workers.dev/v1/upload
+      - name: Screenshots for the download page
+        run: |
+          TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kayn-upload" | jq -r .value)
+          for f in docs/screens/*.webp; do
+            curl -fsS -X POST --data-binary @$f -H "Authorization: Bearer $TOKEN" -H "X-Shot: $(basename $f .webp)" \
+              -H "Content-Type: image/webp" https://radar-dz.saddexbinz.workers.dev/v1/upload
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        with:
+          name: kayn-${{ github.ref_name }}
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
