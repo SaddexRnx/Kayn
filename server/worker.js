@@ -440,7 +440,7 @@ const WORDS = {
       ["Emergency", "1021, 1548, 1055, first aid, and a message to tell your family you're safe."],
     ],
     beta: "Beta", privacy: "Privacy", contact: "Problem or idea? Write on Telegram", lang: "Language",
-    look: "A look inside", shots: ["The live map", "Fires seen from space", "One fire, with its source", "No account needed"],
+    look: "A look inside", shots: ["The live map, light and dark", "Emergency numbers", "First aid", "Report what you see", "Choose your wilaya", "Alerts", "Language, theme and text size", "Fires seen from space", "One fire, with its source", "No account needed"],
     trust: "Built against fake news", rules: ["Only people within 1 km can report or confirm.", "Each phone counts once. Five reports an hour at most.", "Three people saying “wrong” hide a report.", "Reports never name or accuse anyone."],
   },
   fr: {
@@ -462,7 +462,7 @@ const WORDS = {
       ["Urgence", "1021, 1548, 1055, premiers secours, et un message pour rassurer votre famille."],
     ],
     beta: "Bêta", privacy: "Confidentialité", contact: "Un problème, une idée ? Écrivez sur Telegram", lang: "Langue",
-    look: "Aperçu", shots: ["La carte en direct", "Les feux vus de l'espace", "Un feu, avec sa source", "Sans compte"],
+    look: "Aperçu", shots: ["La carte en direct, claire et sombre", "Numéros d'urgence", "Premiers secours", "Signalez ce que vous voyez", "Choisissez votre wilaya", "Alertes", "Langue, thème et taille du texte", "Les feux vus de l'espace", "Un feu, avec sa source", "Sans compte"],
     trust: "Conçu contre les fausses infos", rules: ["Seuls ceux qui sont à moins d'1 km peuvent signaler ou confirmer.", "Chaque téléphone compte une fois. Cinq signalements par heure au plus.", "Trois « faux » suffisent à masquer un signalement.", "Un signalement ne nomme et n'accuse jamais personne."],
   },
   ar: {
@@ -484,7 +484,7 @@ const WORDS = {
       ["الطوارئ", "1021 و1548 و1055 والإسعافات الأولية، ورسالة تطمئن بها عائلتك."],
     ],
     beta: "تجريبي", privacy: "الخصوصية", contact: "مشكلة أو فكرة؟ اكتب لنا على تيليغرام", lang: "اللغة",
-    look: "نظرة داخل التطبيق", shots: ["الخريطة المباشرة", "الحرائق كما تراها الأقمار الصناعية", "حريق واحد بمصدره", "دون حساب"],
+    look: "نظرة داخل التطبيق", shots: ["الخريطة المباشرة، فاتحة وداكنة", "أرقام الطوارئ", "الإسعافات الأولية", "أبلغ عمّا تراه", "اختر ولايتك", "التنبيهات", "اللغة والمظهر وحجم الخط", "الحرائق كما تراها الأقمار الصناعية", "حريق واحد بمصدره", "دون حساب"],
     trust: "مصمَّم ضد الأخبار الكاذبة", rules: ["لا يبلّغ أو يؤكد إلا من هو على بعد أقل من 1 كم.", "كل هاتف يُحسب مرة واحدة، وخمسة بلاغات في الساعة على الأكثر.", "ثلاثة أشخاص يقولون «خطأ» يكفون لإخفاء البلاغ.", "البلاغات لا تذكر أحدًا بالاسم ولا تتهم أحدًا."],
   },
 };
@@ -519,7 +519,8 @@ const PRIVACY = {
   ]],
 };
 
-const SHOTS = ["map", "fires", "fire", "welcome"];
+const GALLERY = ["map-duo", "emergency", "firstaid", "report", "wilaya", "alerts", "settings", "fires", "fire", "welcome"];
+const SHOTS = [...GALLERY, "map"];
 
 async function shot(env, name) {
   const key = name.replace(/\.webp$/, "");
@@ -589,15 +590,15 @@ async function page(request, env, which) {
     const button = info ? `<a class="get" href="/kayn.apk" download>${DOWN}${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
       : `<a class="get" aria-disabled="true">${DOWN}${w.get}</a><div class="facts">${w.soon}</div>`;
     body = `<main class="w"><div class="hero"><div><h1 class="up">${w.lead}</h1><p class="sub up">${w.sub}</p><div class="up">${button}</div></div>
-<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("map", w.shots[0], "p1")}${phone("fire", w.shots[2], "p2")}</div></div>
-<section class="reveal"><h2>${w.look}</h2><div class="gallery">${SHOTS.map((s, i) => `<figure>${phone(s, w.shots[i])}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
+<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("emergency", w.shots[1], "p1")}${phone("map-duo", w.shots[0], "p2")}</div></div>
+<section class="reveal"><h2>${w.look}</h2><div class="gallery">${GALLERY.map((s, i) => `<figure>${phone(s, w.shots[i])}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
 <section class="reveal"><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section>
 <section class="reveal"><h2>${w.trust}</h2><ul class="rules">${w.rules.map((x) => `<li>${x}</li>`).join("")}</ul></section>
 <section class="reveal"><h2>${w.how}</h2><ol>${w.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="only">${w.only}</p></section></main>`;
   }
   const title = which === "privacy" ? `Kayn · ${PRIVACY[l][0]}` : w.title;
   return new Response(`<!DOCTYPE html><html lang="${l}" dir="${w.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}"><meta property="og:image" content="https://kayn.sdxrnx.xyz/shots/map.webp"><meta name="theme-color" content="#000000">
+<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}"><meta property="og:image" content="https://kayn.sdxrnx.xyz/shots/map-duo.webp"><meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(MARK.replace('currentColor', '#000').replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg"'))}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <style>${STYLE}</style></head><body>${top}${body}${foot}${which === "home" ? REVEAL : ""}</body></html>`, {

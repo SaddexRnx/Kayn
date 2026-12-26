@@ -2,6 +2,7 @@ name: Publish
 
 # Puts a tagged version on the download page. The server takes the file only with a token that GitHub
 # signs for this workflow, on a version tag, so no key is kept anywhere.
+# A tag that ends in -shots (v3.1-shots) only updates the pictures, and leaves the app as it is.
 on:
   push:
     tags: ["v*"]
@@ -17,15 +18,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
       - name: Test and build
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
         run: ./gradlew testDebugUnitTest assembleRelease -Pphones --stacktrace
       - name: Check the version
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
         run: grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
       - name: Upload to the download page
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           ls -la $APK && sha256sum $APK
@@ -40,6 +46,7 @@ jobs:
               -H "Content-Type: image/webp" https://radar-dz.saddexbinz.workers.dev/v1/upload
           done
       - uses: actions/upload-artifact@v4
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
         with:
           name: kayn-${{ github.ref_name }}
           path: app/build/outputs/apk/release/app-release.apk
