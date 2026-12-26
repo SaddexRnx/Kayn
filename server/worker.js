@@ -581,7 +581,7 @@ async function page(request, env, which) {
   const langs = ["ar", "fr", "en"].map((x) => `<a href="?lang=${x}"${x === l ? ' aria-current="true"' : ""} hreflang="${x}">${{ ar: "العربية", fr: "Français", en: "English" }[x]}</a>`).join("");
   const top = `<header class="w"><a class="brand" href="/?lang=${l}">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
   const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a><span>© 2026 Kayn</span>${info ? `<span class="sha">SHA-256 ${html(info.sha)}</span>` : ""}</footer>`;
-  const phone = (name, alt, cls = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" width="420" height="933" onerror="this.closest('.phone').classList.add('none')"></div>`;
+  const phone = (name, alt, cls = "", old = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" width="420" height="933"${old && ` data-old="/shots/${old}.webp"`} onerror="const o=this.dataset.old;if(o){delete this.dataset.old;this.src=o}else this.closest('.phone').classList.add('none')"></div>`;
   let body;
   if (which === "privacy") {
     const [title, intro, parts] = PRIVACY[l];
@@ -590,8 +590,8 @@ async function page(request, env, which) {
     const button = info ? `<a class="get" href="/kayn.apk" download>${DOWN}${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
       : `<a class="get" aria-disabled="true">${DOWN}${w.get}</a><div class="facts">${w.soon}</div>`;
     body = `<main class="w"><div class="hero"><div><h1 class="up">${w.lead}</h1><p class="sub up">${w.sub}</p><div class="up">${button}</div></div>
-<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("emergency", w.shots[1], "p1")}${phone("map-duo", w.shots[0], "p2")}</div></div>
-<section class="reveal"><h2>${w.look}</h2><div class="gallery">${GALLERY.map((s, i) => `<figure>${phone(s, w.shots[i])}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
+<div class="stage" aria-hidden="true"><div class="rings"></div><div class="ping"></div><div class="ping"></div>${phone("emergency", w.shots[1], "p1", "fire")}${phone("map-duo", w.shots[0], "p2", "map")}</div></div>
+<section class="reveal"><h2>${w.look}</h2><div class="gallery">${GALLERY.map((s, i) => `<figure>${phone(s, w.shots[i], "", i ? "" : "map")}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
 <section class="reveal"><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section>
 <section class="reveal"><h2>${w.trust}</h2><ul class="rules">${w.rules.map((x) => `<li>${x}</li>`).join("")}</ul></section>
 <section class="reveal"><h2>${w.how}</h2><ol>${w.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="only">${w.only}</p></section></main>`;
