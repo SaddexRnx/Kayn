@@ -149,4 +149,8 @@ Good places to start: better Arabic or French wording, missing hospitals and pha
 
 Kayn is in beta. Found a problem or have an idea? Write on [Telegram](https://t.me/Saddex_x) or open an issue.
 
+## License
+
+[MIT](LICENSE). Use it, change it, share it. The map, fire, earthquake and weather data keep the terms of their own sources.
+
 <div align="center"><sub>Made in Algeria 🇩🇿 · Map data © OpenStreetMap contributors · Fire data: NASA FIRMS</sub></div>

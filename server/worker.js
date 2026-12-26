@@ -428,7 +428,7 @@ const WORDS = {
     get: "Download for Android", soon: "The download will be here in a few minutes.",
     facts: (i) => `Version ${i.version} · ${(i.size / 1048576).toFixed(0)} MB · Android 7 or newer`,
     how: "How to install",
-    steps: ["Tap the button and open the downloaded file.", "If the phone asks, allow your browser to install unknown apps.", "If Play Protect warns you, tap “More details”, then “Install anyway”. Kayn isn't on Google Play yet."],
+    steps: ["Tap the button and open the downloaded file.", "If the phone asks, allow your browser to install unknown apps.", "If Play Protect warns you, tap “More details”, then “Install anyway”. Kayn isn't on Google Play yet.", "Have version 3.1 or older? Remove it first, then install this one. Only needed once."],
     only: "Only download Kayn from this page.",
     what: "Inside",
     items: [
@@ -450,7 +450,7 @@ const WORDS = {
     get: "Télécharger pour Android", soon: "Le téléchargement sera disponible dans quelques minutes.",
     facts: (i) => `Version ${i.version} · ${(i.size / 1048576).toFixed(0)} Mo · Android 7 ou plus récent`,
     how: "Installation",
-    steps: ["Appuyez sur le bouton puis ouvrez le fichier téléchargé.", "Si le téléphone le demande, autorisez votre navigateur à installer des applications inconnues.", "Si Play Protect vous avertit, touchez « Plus de détails » puis « Installer quand même ». Kayn n'est pas encore sur Google Play."],
+    steps: ["Appuyez sur le bouton puis ouvrez le fichier téléchargé.", "Si le téléphone le demande, autorisez votre navigateur à installer des applications inconnues.", "Si Play Protect vous avertit, touchez « Plus de détails » puis « Installer quand même ». Kayn n'est pas encore sur Google Play.", "Vous avez la version 3.1 ou plus ancienne ? Désinstallez-la d'abord, puis installez celle-ci. Une seule fois."],
     only: "Téléchargez Kayn uniquement depuis cette page.",
     what: "Ce que contient Kayn",
     items: [
@@ -472,7 +472,7 @@ const WORDS = {
     get: "تحميل لأندرويد", soon: "سيكون التحميل متاحًا بعد دقائق.",
     facts: (i) => `الإصدار ${i.version} · ${(i.size / 1048576).toFixed(0)} ميغابايت · أندرويد 7 أو أحدث`,
     how: "طريقة التثبيت",
-    steps: ["اضغط على الزر ثم افتح الملف الذي نزل.", "إذا طلب الهاتف ذلك، اسمح للمتصفح بتثبيت التطبيقات غير المعروفة.", "إذا ظهر تحذير Play Protect، اضغط «مزيد من التفاصيل» ثم «التثبيت على أي حال». Kayn ليس على Google Play بعد."],
+    steps: ["اضغط على الزر ثم افتح الملف الذي نزل.", "إذا طلب الهاتف ذلك، اسمح للمتصفح بتثبيت التطبيقات غير المعروفة.", "إذا ظهر تحذير Play Protect، اضغط «مزيد من التفاصيل» ثم «التثبيت على أي حال». Kayn ليس على Google Play بعد.", "عندك الإصدار 3.1 أو أقدم؟ احذفه أولًا ثم ثبّت هذا. مرة واحدة فقط."],
     only: "لا تحمّل Kayn إلا من هذه الصفحة.",
     what: "ماذا يوجد في Kayn",
     items: [
@@ -558,7 +558,7 @@ ol{margin:0;padding-inline-start:1.3em;display:grid;gap:12px}.only{margin-top:18
 .rules{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}.rules li{border:1.5px solid var(--line);border-radius:22px;padding:22px;font-weight:600}
 .rules li::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--red);margin-bottom:12px}
 footer{margin-top:24px;padding-top:40px;padding-bottom:max(56px,calc(env(safe-area-inset-bottom,0px) + 40px));border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px 26px;font-size:15px;color:var(--soft)}
-.sha{font-size:12px;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate;flex-basis:100%}.doc{max-width:720px;padding-top:24px;padding-bottom:56px}.doc h3{margin:30px 0 6px;font-size:19px}.doc p{margin:0;color:var(--soft)}
+.doc{max-width:720px;padding-top:24px;padding-bottom:56px}.doc h3{margin:30px 0 6px;font-size:19px}.doc p{margin:0;color:var(--soft)}
 .up{animation:up .8s cubic-bezier(.2,.7,.2,1) both}.up:nth-child(2){animation-delay:.1s}.up:nth-child(3){animation-delay:.2s}.up:nth-child(4){animation-delay:.3s}
 @keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 .reveal{opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s cubic-bezier(.2,.7,.2,1)}.reveal.seen{opacity:1;transform:none}
@@ -580,7 +580,7 @@ async function page(request, env, which) {
   const info = which === "home" ? await env.STORE.get("apk-info", "json") : null;
   const langs = ["ar", "fr", "en"].map((x) => `<a href="?lang=${x}"${x === l ? ' aria-current="true"' : ""} hreflang="${x}">${{ ar: "العربية", fr: "Français", en: "English" }[x]}</a>`).join("");
   const top = `<header class="w"><a class="brand" href="/?lang=${l}">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
-  const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a><span>© 2026 Kayn</span>${info ? `<span class="sha">SHA-256 ${html(info.sha)}</span>` : ""}</footer>`;
+  const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a><span>© 2026 Kayn</span></footer>`;
   const phone = (name, alt, cls = "", old = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" width="420" height="933"${old && ` data-old="/shots/${old}.webp"`} onerror="const o=this.dataset.old;if(o){delete this.dataset.old;this.src=o}else this.closest('.phone').classList.add('none')"></div>`;
   let body;
   if (which === "privacy") {

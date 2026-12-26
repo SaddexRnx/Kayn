@@ -121,4 +121,12 @@ flowchart LR
 
 </div>
 
+<div dir="rtl">
+
+## الرخصة
+
+[MIT](LICENSE). استعمله وعدّله وشاركه. أما بيانات الخريطة والحرائق والزلازل والطقس فتبقى بشروط مصادرها.
+
+</div>
+
 <div align="center"><sub>صُنع في الجزائر 🇩🇿 · © OpenStreetMap contributors · NASA FIRMS</sub></div>
