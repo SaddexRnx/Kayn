@@ -26,10 +26,25 @@ jobs:
         if: ${{ !endsWith(github.ref_name, '-shots') }}
       - name: Test and build
         if: ${{ !endsWith(github.ref_name, '-shots') }}
-        run: ./gradlew testDebugUnitTest assembleRelease -Pphones --stacktrace
+        env:
+          KAYN_KEY: ${{ secrets.KAYN_KEY }} # password:keystore, the second part in base64
+        run: |
+          [ -n "$KAYN_KEY" ] || { echo "::error::The KAYN_KEY secret is missing"; exit 1; }
+          export KEYSTORE_PATH=$RUNNER_TEMP/kayn.jks STORE_PASSWORD="${KAYN_KEY%%:*}"
+          echo "::add-mask::$STORE_PASSWORD"
+          printf %s "${KAYN_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH"
+          unset KAYN_KEY
+          ./gradlew testDebugUnitTest assembleRelease -Pphones --no-daemon --no-configuration-cache --stacktrace
+          rm -f "$KEYSTORE_PATH"
       - name: Check the version
         if: ${{ !endsWith(github.ref_name, '-shots') }}
         run: grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
+      - name: Check the key
+        if: ${{ !endsWith(github.ref_name, '-shots') }}
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -qi "b1fcdf3e0ae0bb155cedce7e9e84ab0fc28f388d048dd34dfd30e61a93222f29" certs.txt
       - name: Upload to the download page
         if: ${{ !endsWith(github.ref_name, '-shots') }}
         run: |

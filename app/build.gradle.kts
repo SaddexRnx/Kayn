@@ -13,8 +13,8 @@ android {
     applicationId = "io.github.saddexrnx.kayn"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "3.1"
+    versionCode = 7
+    versionName = "3.2"
     buildConfigField("String", "SERVER", "\"https://radar-dz.saddexbinz.workers.dev\"")
     // The copy people download is for phones only, which makes it much smaller. Test builds also run on a computer.
     ndk { abiFilters += if (providers.gradleProperty("phones").isPresent) listOf("arm64-v8a", "armeabi-v7a") else listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -27,8 +27,8 @@ android {
       create("release") {
         storeFile = file(uploadKey)
         storePassword = System.getenv("STORE_PASSWORD")
-        keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
-        keyPassword = System.getenv("KEY_PASSWORD")
+        keyAlias = System.getenv("KEY_ALIAS") ?: "kayn"
+        keyPassword = System.getenv("KEY_PASSWORD") ?: storePassword
       }
     }
   }
@@ -37,8 +37,8 @@ android {
     release {
       // Not shrunk during the beta: the code that people run is exactly the code that was tested.
       isMinifyEnabled = false
-      // The beta is signed with the fixed test key, so each new beta installs over the last one.
-      // The Google Play version will have its own key, and needs one fresh install.
+      // Since 3.2 the published app has its own key, which is never in this repository.
+      // Without it, a release you build yourself gets the test key, so it can't replace the published app.
       signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
     }
   }

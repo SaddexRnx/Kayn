@@ -113,4 +113,8 @@ Pour votre propre serveur, voir la [version anglaise](README.md#run-your-own-ser
 
 Un problème, une idée ? [Telegram](https://t.me/Saddex_x) ou une issue.
 
+## Licence
+
+[MIT](LICENSE). Utilisez, modifiez, partagez. Les données (carte, feux, séismes, météo) gardent les conditions de leurs sources.
+
 <div align="center"><sub>Fait en Algérie 🇩🇿 · © OpenStreetMap contributors · NASA FIRMS</sub></div>
