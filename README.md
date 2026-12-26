@@ -10,14 +10,7 @@
 
 <p dir="rtl"><b>كاين؟</b> خريطة حيّة للجزائر: الحرائق، الزلازل، الطقس، وما يبلّغ عنه الناس من حولك.</p>
 
-[![Download](https://img.shields.io/badge/Download-Android%20APK-000000?style=for-the-badge&logo=android&logoColor=white)](https://kayn.sdxrnx.xyz)
-[![Telegram](https://img.shields.io/badge/Feedback-Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/Saddex_x)
-
-![Beta](https://img.shields.io/badge/status-beta-ff3d1f)
-![Android 7+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Languages](https://img.shields.io/badge/languages-العربية%20·%20Français%20·%20English-555)
-![No account](https://img.shields.io/badge/account-not%20needed-555)
+[Download for Android](https://kayn.sdxrnx.xyz) · [Telegram](https://t.me/Saddex_x)
 
 </div>
 
@@ -36,36 +29,36 @@
 
 ## Why Kayn
 
-*Kayn* (كاين) is Algerian for "there is". It is the question people ask, *kayn l'ma?* ("is there water?"), and the answer.
+*Kayn* (كاين) is Algerian for "there is". People use it to ask for news: *kayn l'ma?* ("is there water?").
 
-When something happens, the news is spread over Facebook groups, voice notes and rumours. Kayn puts it on one map, with the source and the time of every point, and it says plainly what it does not know. If no satellite has passed, the app says so. It never says "all clear".
+When something happens, the news is spread over Facebook groups, voice notes and rumours. Kayn puts it on one map, with the source and the time of every point, and it says plainly what it does not know. If no satellite has passed, the app says so.
 
 ## Features
 
 | | |
 | --- | --- |
-| 🔥 **Fires** | Hot spots of the last 6, 12 or 24 hours from NASA satellites. Flares and factories that glow every day are shown apart, so they aren't taken for fires. |
-| 🌍 **Earthquakes** | The last 7 days, with magnitude, depth and what it usually feels like. |
-| 🌦️ **Weather** | All 69 wilayas, with signs for heat, wind, heavy rain, storms, snow, sand and fire weather. |
-| 📣 **Public reports** | Water and power cuts, closed roads, accidents and more. No account needed. Others confirm, close or reject them. |
-| 🏠 **My wilaya** | Four days of weather, tomorrow's fire risk and what is happening around you. |
-| 🔔 **Alerts** | For your wilaya, about every hour, even when the app is closed. |
-| 🚑 **Emergency** | Civil Protection 1021, Police 1548, Gendarmerie 1055, the nearest hospital, pharmacy and fire station, an "I'm safe" message, and first-aid guides that work offline. |
-| 🗺️ **Maps** | Light, dark, or yesterday's photo from space. Search in 69 wilayas and about 1,500 communes. |
-| 📴 **Offline** | The last data and the map you have already seen stay available. |
-| ⚙️ **Settings** | Language, light or dark, larger text, alerts, permissions, and "delete my data". |
+| **Fires** | Hot spots of the last 6, 12 or 24 hours from NASA satellites. Flares and factories that glow every day are shown apart, so they aren't taken for fires. |
+| **Earthquakes** | The last 7 days, with magnitude, depth and what it usually feels like. |
+| **Weather** | All 69 wilayas, with signs for heat, wind, heavy rain, storms, snow, sand and fire weather. |
+| **Public reports** | Water and power cuts, closed roads, accidents and more. No account needed. Others confirm, close or reject them. |
+| **My wilaya** | Four days of weather, tomorrow's fire risk and what is happening around you. |
+| **Alerts** | For your wilaya, about every hour, even when the app is closed. |
+| **Emergency** | Civil Protection 1021, Police 1548, Gendarmerie 1055, the nearest hospital, pharmacy and fire station, an "I'm safe" message, and first-aid guides that work offline. |
+| **Maps** | Light, dark, or yesterday's photo from space. Search in 69 wilayas and about 1,500 communes. |
+| **Offline** | The last data and the map you have already seen stay available. |
+| **Settings** | Language, light or dark, larger text, alerts, permissions, and "delete my data". |
 
-## Built against fake news
+## How reports work
 
-A map that anyone can write on is only useful if people can trust it. Every report goes through these rules on the server, not in the app, so they can't be switched off:
+The server checks these rules, not the app:
 
-- **You must be there.** You can only report or confirm something within **1 km** of where you are.
-- **One phone, one voice.** Each phone counts once per report. At most 5 reports an hour and 15 a day.
-- **People decide.** When at least three people say "This is wrong", and they outnumber those who confirm, the report is hidden. A report confirmed by others stays longer.
-- **Trust is earned.** Phones whose reports keep being rejected are held for review. Phones that spam are blocked.
-- **Sources check each other.** A fire report next to satellite heat says so. A flood report with no rain forecast says so too.
-- **No names, no blame.** Phone numbers, links and insults are refused. Places are rounded to about 100 m.
-- **A human looks.** Flagged reports go to the moderator on Telegram, with Hide, Keep and Block buttons.
+- You can only report or confirm something within **1 km** of where you are.
+- Each phone counts once per report. At most 5 reports an hour and 15 a day.
+- When at least three people say "This is wrong", and they outnumber those who confirm, the report is hidden. A report confirmed by others stays longer.
+- Phones whose reports keep being rejected are held for review. Phones that spam are blocked.
+- A fire report next to satellite heat says so. A flood report with no rain forecast says so too.
+- Phone numbers, links and insults are refused. Places are rounded to about 100 m.
+- Flagged reports go to the moderator on Telegram, with Hide, Keep and Block buttons.
 
 ## Privacy
 
@@ -153,4 +146,4 @@ Kayn is in beta. Found a problem or have an idea? Write on [Telegram](https://t.
 
 [MIT](LICENSE). Use it, change it, share it. The map, fire, earthquake and weather data keep the terms of their own sources.
 
-<div align="center"><sub>Made in Algeria 🇩🇿 · Map data © OpenStreetMap contributors · Fire data: NASA FIRMS</sub></div>
+<div align="center"><sub>Map data © OpenStreetMap contributors · Fire data: NASA FIRMS</sub></div>

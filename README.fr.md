@@ -8,12 +8,7 @@
 
 <p><b>Une carte en direct de l'Algérie : feux, séismes, météo, et ce que les gens signalent autour d'eux.</b></p>
 
-[![Télécharger](https://img.shields.io/badge/Download-Android%20APK-000000?style=for-the-badge&logo=android&logoColor=white)](https://kayn.sdxrnx.xyz)
-[![Telegram](https://img.shields.io/badge/Feedback-Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/Saddex_x)
-
-![Beta](https://img.shields.io/badge/status-beta-ff3d1f)
-![Android 7+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+[Télécharger pour Android](https://kayn.sdxrnx.xyz) · [Telegram](https://t.me/Saddex_x)
 
 </div>
 
@@ -30,7 +25,7 @@
 
 ## Pourquoi Kayn
 
-*Kayn* (كاين) veut dire « il y a » en algérien. C'est la question que tout le monde pose, *kayn l'ma ?* (« il y a de l'eau ? »), et c'est aussi la réponse.
+*Kayn* (كاين) veut dire « il y a » en algérien. On s'en sert pour demander des nouvelles : *kayn l'ma ?* (« il y a de l'eau ? »).
 
 Quand il se passe quelque chose, l'info se perd entre les groupes Facebook, les vocaux et les rumeurs. Kayn la met sur une seule carte, avec la source et l'heure de chaque point, et dit clairement ce qu'il ne sait pas.
 
@@ -38,24 +33,24 @@ Quand il se passe quelque chose, l'info se perd entre les groupes Facebook, les 
 
 | | |
 | --- | --- |
-| 🔥 **Feux** | Points chauds des 6, 12 ou 24 dernières heures vus par les satellites de la NASA. Les torchères et usines sont affichées à part. |
-| 🌍 **Séismes** | Les 7 derniers jours, avec magnitude et profondeur. |
-| 🌦️ **Météo** | Les 69 wilayas : chaleur, vent, pluie, orages, neige et sable. |
-| 📣 **Signalements** | Coupures d'eau et d'électricité, routes fermées, accidents. Sans compte. |
-| 🏠 **Ma wilaya** | Quatre jours de météo, le risque d'incendie de demain et ce qui se passe près de vous. |
-| 🔔 **Alertes** | Pour votre wilaya, environ toutes les heures, même application fermée. |
-| 🚑 **Urgence** | 1021, 1548, 1055, l'hôpital et la pharmacie les plus proches, un message pour rassurer la famille, et les premiers secours hors ligne. |
-| ⚙️ **Réglages** | Arabe, français, anglais, thème clair ou sombre, grand texte. |
+| **Feux** | Points chauds des 6, 12 ou 24 dernières heures vus par les satellites de la NASA. Les torchères et usines sont affichées à part. |
+| **Séismes** | Les 7 derniers jours, avec magnitude et profondeur. |
+| **Météo** | Les 69 wilayas : chaleur, vent, pluie, orages, neige et sable. |
+| **Signalements** | Coupures d'eau et d'électricité, routes fermées, accidents. Sans compte. |
+| **Ma wilaya** | Quatre jours de météo, le risque d'incendie de demain et ce qui se passe près de vous. |
+| **Alertes** | Pour votre wilaya, environ toutes les heures, même application fermée. |
+| **Urgence** | 1021, 1548, 1055, l'hôpital et la pharmacie les plus proches, un message pour rassurer la famille, et les premiers secours hors ligne. |
+| **Réglages** | Arabe, français, anglais, thème clair ou sombre, grand texte. |
 
-## Contre les fausses infos
+## Comment marchent les signalements
 
-Ces règles sont sur le serveur, pas dans l'application :
+Le serveur vérifie ces règles, pas l'application :
 
-- **Il faut être sur place.** On ne signale ou confirme qu'à moins de **1 km**.
-- **Un téléphone, une voix.** Au plus 5 signalements par heure et 15 par jour.
-- **Les gens décident.** Si au moins trois personnes disent « faux » et sont plus nombreuses que celles qui confirment, le signalement est masqué.
-- **Les sources se vérifient.** Un feu signalé près d'une chaleur vue par satellite l'indique.
-- **Ni noms, ni accusations.** Numéros, liens et insultes sont refusés.
+- On ne signale ou confirme qu'à moins de **1 km**.
+- Au plus 5 signalements par heure et 15 par jour.
+- Si au moins trois personnes disent « faux » et sont plus nombreuses que celles qui confirment, le signalement est masqué.
+- Un feu signalé près d'une chaleur vue par satellite l'indique.
+- Numéros, liens et insultes sont refusés.
 
 ## Confidentialité
 
@@ -117,4 +112,4 @@ Un problème, une idée ? [Telegram](https://t.me/Saddex_x) ou une issue.
 
 [MIT](LICENSE). Utilisez, modifiez, partagez. Les données (carte, feux, séismes, météo) gardent les conditions de leurs sources.
 
-<div align="center"><sub>Fait en Algérie 🇩🇿 · © OpenStreetMap contributors · NASA FIRMS</sub></div>
+<div align="center"><sub>© OpenStreetMap contributors · NASA FIRMS</sub></div>
