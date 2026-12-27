@@ -440,7 +440,7 @@ const WORDS = {
       ["Emergency", "1021, 1548, 1055, first aid, and a message to tell your family you're safe."],
     ],
     beta: "Beta", privacy: "Privacy", contact: "Problem or idea? Write on Telegram", lang: "Language",
-    look: "A look inside", shots: ["The live map, light and dark", "Emergency numbers", "First aid", "Report what you see", "Choose your wilaya", "Alerts", "Language, theme and text size", "Fires seen from space", "One fire, with its source", "No account needed"],
+    look: "A look inside", shots: ["The live map, light and dark", "Emergency numbers", "First aid", "Report what you see", "Choose your wilaya", "Alerts", "Language, theme and text size"],
     trust: "How reports work", rules: ["Only people within 1 km can report or confirm.", "Each phone counts once. Five reports an hour at most.", "Three people saying “wrong” hide a report.", "Reports never name or accuse anyone."],
   },
   fr: {
@@ -462,7 +462,7 @@ const WORDS = {
       ["Urgence", "1021, 1548, 1055, premiers secours, et un message pour rassurer votre famille."],
     ],
     beta: "Bêta", privacy: "Confidentialité", contact: "Un problème, une idée ? Écrivez sur Telegram", lang: "Langue",
-    look: "Aperçu", shots: ["La carte en direct, claire et sombre", "Numéros d'urgence", "Premiers secours", "Signalez ce que vous voyez", "Choisissez votre wilaya", "Alertes", "Langue, thème et taille du texte", "Les feux vus de l'espace", "Un feu, avec sa source", "Sans compte"],
+    look: "Aperçu", shots: ["La carte en direct, claire et sombre", "Numéros d'urgence", "Premiers secours", "Signalez ce que vous voyez", "Choisissez votre wilaya", "Alertes", "Langue, thème et taille du texte"],
     trust: "Comment marchent les signalements", rules: ["Seuls ceux qui sont à moins d'1 km peuvent signaler ou confirmer.", "Chaque téléphone compte une fois. Cinq signalements par heure au plus.", "Trois « faux » suffisent à masquer un signalement.", "Un signalement ne nomme et n'accuse jamais personne."],
   },
   ar: {
@@ -484,7 +484,7 @@ const WORDS = {
       ["الطوارئ", "1021 و1548 و1055 والإسعافات الأولية، ورسالة تطمئن بها عائلتك."],
     ],
     beta: "تجريبي", privacy: "الخصوصية", contact: "مشكلة أو فكرة؟ اكتب لنا على تيليغرام", lang: "اللغة",
-    look: "نظرة داخل التطبيق", shots: ["الخريطة المباشرة، فاتحة وداكنة", "أرقام الطوارئ", "الإسعافات الأولية", "أبلغ عمّا تراه", "اختر ولايتك", "التنبيهات", "اللغة والمظهر وحجم الخط", "الحرائق كما تراها الأقمار الصناعية", "حريق واحد بمصدره", "دون حساب"],
+    look: "نظرة داخل التطبيق", shots: ["الخريطة المباشرة، فاتحة وداكنة", "أرقام الطوارئ", "الإسعافات الأولية", "أبلغ عمّا تراه", "اختر ولايتك", "التنبيهات", "اللغة والمظهر وحجم الخط"],
     trust: "كيف تعمل البلاغات", rules: ["لا يبلّغ أو يؤكد إلا من هو على بعد أقل من 1 كم.", "كل هاتف يُحسب مرة واحدة، وخمسة بلاغات في الساعة على الأكثر.", "ثلاثة أشخاص يقولون «خطأ» يكفون لإخفاء البلاغ.", "البلاغات لا تذكر أحدًا بالاسم ولا تتهم أحدًا."],
   },
 };
@@ -519,12 +519,16 @@ const PRIVACY = {
   ]],
 };
 
-const GALLERY = ["map-duo", "emergency", "firstaid", "report", "wilaya", "alerts", "settings", "fires", "fire", "welcome"];
-const SHOTS = [...GALLERY, "map"];
+const GALLERY = ["map-duo", "emergency", "firstaid", "report", "wilaya", "alerts", "settings"];
+const SHOTS = GALLERY;
+const LOOK = "3.3"; // change it with the pictures, so that browsers load the new ones
 
 async function shot(env, name) {
   const key = name.replace(/\.webp$/, "");
-  const file = SHOTS.includes(key) && (await env.STORE.get("shot-" + key, "arrayBuffer"));
+  if (!SHOTS.includes(key)) return new Response("Not found", { status: 404 });
+  // The pictures live in the public repository. The last upload is the spare copy.
+  const fresh = await fetch(`https://raw.githubusercontent.com/SaddexRnx/Kayn/main/docs/screens/${key}.webp`, { cf: { cacheTtl: 600 }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+  const file = fresh?.ok ? await fresh.arrayBuffer() : await env.STORE.get("shot-" + key, "arrayBuffer");
   if (!file) return new Response("Not found", { status: 404 });
   return new Response(file, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400" } });
 }
@@ -574,7 +578,7 @@ async function page(request, env, which) {
   const langs = ["ar", "fr", "en"].map((x) => `<a href="?lang=${x}"${x === l ? ' aria-current="true"' : ""} hreflang="${x}">${{ ar: "العربية", fr: "Français", en: "English" }[x]}</a>`).join("");
   const top = `<header class="w"><a class="brand" href="/?lang=${l}">${MARK}<b>Kayn</b></a><span class="tag">${w.beta}</span><nav aria-label="${w.lang}">${langs}</nav></header>`;
   const foot = `<footer class="w"><a href="/privacy?lang=${l}">${w.privacy}</a><a href="https://t.me/Saddex_x">${w.contact}</a><span>© 2026 Kayn</span></footer>`;
-  const phone = (name, alt, cls = "", old = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp" alt="${html(alt)}" width="420" height="933"${old && ` data-old="/shots/${old}.webp"`} onerror="const o=this.dataset.old;if(o){delete this.dataset.old;this.src=o}else this.closest('.phone').classList.add('none')"></div>`;
+  const phone = (name, alt, cls = "") => `<div class="phone ${cls}"><img src="/shots/${name}.webp?v=${LOOK}" alt="${html(alt)}" width="420" height="933" onerror="this.closest('.phone').classList.add('none')"></div>`;
   let body;
   if (which === "privacy") {
     const [title, intro, parts] = PRIVACY[l];
@@ -583,15 +587,15 @@ async function page(request, env, which) {
     const button = info ? `<a class="get" href="/kayn.apk" download>${DOWN}${w.get}</a><div class="facts">${html(w.facts(info))}</div>`
       : `<a class="get" aria-disabled="true">${DOWN}${w.get}</a><div class="facts">${w.soon}</div>`;
     body = `<main class="w"><div class="hero"><div><h1>${w.lead}</h1><p class="sub">${w.sub}</p><div>${button}</div></div>
-<div class="stage" aria-hidden="true">${phone("emergency", w.shots[1], "p1", "fire")}${phone("map-duo", w.shots[0], "p2", "map")}</div></div>
-<section><h2>${w.look}</h2><div class="gallery">${GALLERY.map((s, i) => `<figure>${phone(s, w.shots[i], "", i ? "" : "map")}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
+<div class="stage" aria-hidden="true">${phone("emergency", w.shots[1], "p1")}${phone("map-duo", w.shots[0], "p2")}</div></div>
+<section><h2>${w.look}</h2><div class="gallery">${GALLERY.map((s, i) => `<figure>${phone(s, w.shots[i])}<figcaption>${w.shots[i]}</figcaption></figure>`).join("")}</div></section>
 <section><h2>${w.what}</h2><div class="grid">${w.items.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></section>
 <section><h2>${w.trust}</h2><ul class="rules">${w.rules.map((x) => `<li>${x}</li>`).join("")}</ul></section>
 <section><h2>${w.how}</h2><ol>${w.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="only">${w.only}</p></section></main>`;
   }
   const title = which === "privacy" ? `Kayn · ${PRIVACY[l][0]}` : w.title;
   return new Response(`<!DOCTYPE html><html lang="${l}" dir="${w.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}"><meta property="og:image" content="https://kayn.sdxrnx.xyz/shots/map-duo.webp"><meta name="theme-color" content="#000000">
+<title>${title}</title><meta name="description" content="${html(w.sub)}"><meta property="og:title" content="${html(w.title)}"><meta property="og:description" content="${html(w.sub)}"><meta property="og:image" content="https://kayn.sdxrnx.xyz/shots/map-duo.webp?v=3.3"><meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(MARK.replace('currentColor', '#000').replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg"'))}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <style>${STYLE}</style></head><body>${top}${body}${foot}</body></html>`, {

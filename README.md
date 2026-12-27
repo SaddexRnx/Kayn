@@ -15,7 +15,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/posts/intro.webp" width="32%" alt="Know what is happening around you: the live map">
+  <img src="docs/posts/intro.webp" width="32%" alt="The live map">
   <img src="docs/posts/day-and-night.webp" width="32%" alt="The map in light and dark">
   <img src="docs/posts/emergency.webp" width="32%" alt="Emergency numbers and first aid">
 </p>

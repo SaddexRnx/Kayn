@@ -13,8 +13,8 @@
 </div>
 
 <p align="center">
-  <img src="docs/posts/intro.webp" width="32%" alt="اعرف ما يحدث حولك">
-  <img src="docs/posts/day-and-night.webp" width="32%" alt="نهارًا وليلًا">
+  <img src="docs/posts/intro.webp" width="32%" alt="خريطة حيّة للجزائر">
+  <img src="docs/posts/day-and-night.webp" width="32%" alt="الوضع الفاتح والوضع الداكن">
   <img src="docs/posts/emergency.webp" width="32%" alt="أرقام الطوارئ والإسعافات الأولية">
 </p>
 <p align="center">
